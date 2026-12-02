@@ -405,6 +405,18 @@
      Item panel (modal)
      ===================================================================== */
   const modal = $("#itemModal");
+  // Locking page scroll hides the scrollbar, which makes the page wider and shifts everything.
+  // Reserve the scrollbar's width while locked so nothing moves.
+  const lockScroll = () => {
+    if (document.body.classList.contains("modal-open")) return;
+    const sbw = Math.max(0, innerWidth - document.documentElement.clientWidth);
+    root.style.setProperty("--sbw", sbw + "px");
+    document.body.classList.add("modal-open");
+  };
+  const unlockScroll = () => {
+    document.body.classList.remove("modal-open");
+    root.style.removeProperty("--sbw");
+  };
   let lastFocus = null, modalItem = null;
   const openItem = (id) => {
     const it = itemById.get(+id);
@@ -414,13 +426,13 @@
     if (!wasOpen) lastFocus = document.activeElement;
     modal.hidden = false; // show first so the chart can measure its real width
     if (!wasOpen) $(".modal-body", modal).scrollTop = 0;
+    lockScroll();
     renderModal();
-    document.body.classList.add("modal-open");
     requestAnimationFrame(() => { modal.classList.add("open"); $(".modal-close", modal).focus(); });
   };
   const closeItem = () => {
     modal.classList.remove("open");
-    document.body.classList.remove("modal-open");
+    unlockScroll();
     setTimeout(() => { if (!modalItem) modal.hidden = true; }, 240);
     hideTip();
     modalItem = null;

@@ -674,7 +674,9 @@ a.alert-text:hover { color: var(--primary); }
 .alert-item.unread .alert-text { font-weight: 600; }
 
 /* Item panel (modal) */
-body.modal-open { overflow: hidden; }
+body.modal-open { overflow: hidden; padding-right: var(--sbw, 0px); }
+/* Fixed bars span the viewport, so they need the same gap where the scrollbar was. */
+body.modal-open .appbar { right: var(--sbw, 0px); }
 .modal { position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center; padding: 16px;
   background: rgba(0, 0, 0, 0.5); opacity: 0; transition: opacity 150ms; }
 .modal[hidden] { display: none; }
