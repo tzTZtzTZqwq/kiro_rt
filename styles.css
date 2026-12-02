@@ -793,3 +793,20 @@ body.modal-open { overflow: hidden; }
 .ic-price { font-weight: 600; font-size: 0.9rem; }
 .ic-fav { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .ic-fav svg { width: 15px; height: 15px; color: #e5484d; fill: none; }
+
+/* Six item cards per row; fewer on narrower screens */
+.item-grid, .item-grid.compact, .creator-items .item-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.item-grid.compact .ic-body { padding: 8px 9px 10px; }
+.item-grid.compact .ic-name { font-size: 0.85rem; }
+.item-grid.compact .ic-row { flex-wrap: wrap; gap: 2px 6px; }
+.item-grid.compact .ic-price, .item-grid.compact .ic-fav { font-size: 0.78rem; }
+.item-grid.compact .ic-initials { font-size: 1.4rem; }
+@media (max-width: 1199.95px) {
+  .item-grid, .item-grid.compact, .creator-items .item-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 899.95px) {
+  .item-grid, .item-grid.compact, .creator-items .item-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 599.95px) {
+  .item-grid, .item-grid.compact, .creator-items .item-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
