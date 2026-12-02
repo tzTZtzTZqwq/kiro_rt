@@ -402,7 +402,7 @@
   };
 
   /* =====================================================================
-     Item panel (modal)
+     Right-side drawer (item, creator, theme)
      ===================================================================== */
   const modal = $("#itemModal");
   // Locking page scroll hides the scrollbar, which makes the page wider and shifts everything.
@@ -417,103 +417,272 @@
     document.body.classList.remove("modal-open");
     root.style.removeProperty("--sbw");
   };
-  let lastFocus = null, modalItem = null;
-  const openItem = (id) => {
-    const it = itemById.get(+id);
-    if (!it) return;
-    const wasOpen = !!modalItem;
-    modalItem = it;
+
+  /* ---------- Shared right-side drawer: item, creator or theme ----------
+     The drawer keeps a stack, so opening a creator from an item (or an item from a theme)
+     can go back to where you were. Opening from the page itself starts a new stack. */
+  const creatorByKey = (key) => D.creators.find((c) => creatorKey(c) === key);
+  const themeBySlug = (slug) => themes.find((t) => t.slug === slug);
+  const avgPerItem = themes.reduce((s, t) => s + t.total, 0) / themes.reduce((s, t) => s + t.releases, 0);
+  const themesOf = (it) => themes.filter((t) => t.itemIds.includes(it.id));
+  let stack = [], lastFocus = null;
+  const top = () => stack[stack.length - 1];
+  const resolve = (e) => e && (e.kind === "item" ? itemById.get(+e.id) : e.kind === "creator" ? creatorByKey(e.id) : themeBySlug(e.id));
+
+  const openDrawer = (kind, id, { push = false } = {}) => {
+    const entry = { kind, id: String(id) };
+    if (!resolve(entry)) return;
+    const wasOpen = stack.length > 0;
     if (!wasOpen) lastFocus = document.activeElement;
-    modal.hidden = false; // show first so the chart can measure its real width
-    if (!wasOpen) $(".modal-body", modal).scrollTop = 0;
+    const t = top();
+    if (push && wasOpen) { if (!(t.kind === kind && t.id === entry.id)) stack.push(entry); }
+    else stack = [entry];
+    modal.hidden = false; // show first so charts can measure their real width
     lockScroll();
-    renderModal();
-    requestAnimationFrame(() => { modal.classList.add("open"); $(".modal-close", modal).focus(); });
+    renderDrawer({ resetScroll: true });
+    requestAnimationFrame(() => { modal.classList.add("open"); if (!wasOpen) $(".modal-close", modal).focus(); });
   };
-  const closeItem = () => {
+  const drawerBack = () => {
+    if (stack.length < 2) return;
+    stack.pop();
+    renderDrawer({ resetScroll: true });
+    $(".drawer-back", modal).focus();
+  };
+  const closeDrawer = () => {
+    if (!stack.length) return;
     modal.classList.remove("open");
     unlockScroll();
-    setTimeout(() => { if (!modalItem) modal.hidden = true; }, 240);
+    stack = [];
+    setTimeout(() => { if (!stack.length) modal.hidden = true; }, 240);
     hideTip();
-    modalItem = null;
-    if (lastFocus && lastFocus.focus) lastFocus.focus();
+    if (lastFocus && lastFocus.isConnected && lastFocus.focus) lastFocus.focus();
   };
-  const renderModal = () => {
-    const it = modalItem, c = creatorOf(it), cat = D.categories[it.category];
+  const openItem = (id) => openDrawer("item", id);
+
+  const heroBg = (name) => {
+    const h = hash(name) % 360;
+    return `background:linear-gradient(135deg,hsl(${h} 60% 55%),hsl(${(h + 55) % 360} 55% 36%))`;
+  };
+  const creatorLink = (c, label) => c ? `<a class="inline-link" href="#" data-creator="${creatorKey(c)}">${label ?? esc(c.name)}</a>` : esc(label || "");
+  const themeChip = (t) => `<a class="chip small theme-chip" href="#" data-theme="${t.slug}">${esc(t.name)}</a>`;
+  const followCreatorBtn = (c, primary) => {
+    const on = has(S.followedCreators, creatorKey(c));
+    return `<button class="btn ${on || !primary ? "btn-outlined" : "btn-contained"}" type="button" data-follow-creator="${creatorKey(c)}" aria-pressed="${on}">
+      <span class="btn-icon">${stroke(on ? ICON.check : ICON.bell)}</span>${on ? "Following creator" : "Follow creator"}</button>`;
+  };
+
+  /* Item details */
+  const itemDrawer = (it) => {
+    const c = creatorOf(it), cat = D.categories[it.category];
     const following = has(S.followedItems, it.id);
     const owned = c && has(S.ownedCreators, creatorKey(c));
     const ch = itemChart(it);
-    const hue = hash(it.name) % 360;
+    const ts = themesOf(it);
     const creatorTag = owned ? '<span class="chip small mine">Yours</span>'
       : c && has(S.followedCreators, creatorKey(c)) ? '<span class="chip small">Following</span>' : "";
-    const body = $(".modal-body", modal), keep = body.scrollTop;
-    body.innerHTML = `
-      <div class="drawer-hero" style="background:linear-gradient(135deg,hsl(${hue} 60% 55%),hsl(${(hue + 55) % 360} 55% 36%))">
-        <span class="ic-initials" aria-hidden="true">${esc(initials(it.name))}</span>
-        ${it.isNew ? '<span class="tag new drawer-tag">New</span>' : ""}
-      </div>
-      <div class="drawer-section">
-        <h2 class="modal-title" id="itemModalTitle">${esc(it.name)}</h2>
-        <div class="drawer-creator">by <b>${esc(it.creator)}</b> ${creatorTag}</div>
-        <div class="muted small">${it.category} · on sale ${age(it.hours)}${c ? ` · ${c.type === "user" ? "User" : "Group"} ${c.robloxId}` : ""}</div>
-        <div class="drawer-key">
-          <span class="ic-price"><span class="robux">R$</span> ${int(it.price)}</span>
-          <span class="ic-fav">${stroke(ICON.heart)} ${int(it.favorites)} favorites</span>
+    return {
+      label: "Item details",
+      body: `
+        <div class="drawer-hero" style="${heroBg(it.name)}">
+          <span class="ic-initials" aria-hidden="true">${esc(initials(it.name))}</span>
+          ${it.isNew ? '<span class="tag new drawer-tag">New</span>' : ""}
         </div>
-      </div>
-      <div class="drawer-stats">
-        <div><span class="stat-label">Last 24h</span><span class="stat-value">+${int(it.gain24)}</span></div>
-        ${it.isNew
-          ? `<div><span class="stat-label">Start index</span><span class="stat-value accent">${times(it.index)}</span><span class="stat-note muted">Typical now ${int(it.typical)}</span></div>`
-          : `<div><span class="stat-label">vs. typical day</span><span class="stat-value accent">${times(it.gain24 / cat.daily)}</span><span class="stat-note muted">Typical ${int(cat.daily)}/day</span></div>`}
-        <div><span class="stat-label">Est. sales</span><span class="stat-value">${int(it.sales)}</span></div>
-        <div><span class="stat-label">Category median</span><span class="stat-value">${cat.price} R$</span><span class="stat-note muted">${it.price > cat.price ? "This item costs more" : it.price < cat.price ? "This item costs less" : "Same price"}</span></div>
-      </div>
-      <div class="drawer-section">
-        <div class="subhead"><span>${ch.title}</span><span class="legend"><i class="lg-line"></i>This item <i class="lg-dash"></i>Typical</span></div>
-        <div class="curve" id="modalCurve"></div>
-        <p class="caption muted chart-note">${ch.note}</p>
-      </div>`;
-    body.scrollTop = keep;
-    $(".drawer-foot", modal).innerHTML = `
-      <button class="btn ${following ? "btn-outlined" : "btn-contained"}" type="button" data-follow-item="${it.id}" aria-pressed="${following}">
-        <span class="btn-icon">${stroke(following ? ICON.check : ICON.bell)}</span>${following ? "Following item" : "Follow item"}
-      </button>
-      ${c && !owned ? `<button class="btn btn-outlined" type="button" data-follow-creator="${creatorKey(c)}">${has(S.followedCreators, creatorKey(c)) ? "Unfollow creator" : "Follow creator"}</button>` : ""}`;
-    renderChart($("#modalCurve"), ch.cfg);
+        <div class="drawer-section">
+          <h2 class="modal-title" id="drawerTitle">${esc(it.name)}</h2>
+          <div class="drawer-creator">by ${creatorLink(c, `<b>${esc(it.creator)}</b>`)} ${creatorTag}</div>
+          <div class="muted small">${it.category} · on sale ${age(it.hours)}</div>
+          <div class="drawer-key">
+            <span class="ic-price"><span class="robux">R$</span> ${int(it.price)}</span>
+            <span class="ic-fav">${stroke(ICON.heart)} ${int(it.favorites)} favorites</span>
+          </div>
+          ${ts.length ? `<div class="drawer-themes"><span class="muted small">Themes</span>${ts.map(themeChip).join("")}</div>` : ""}
+        </div>
+        <div class="drawer-stats">
+          <div><span class="stat-label">Last 24h</span><span class="stat-value">+${int(it.gain24)}</span></div>
+          ${it.isNew
+            ? `<div><span class="stat-label">Start index</span><span class="stat-value accent">${times(it.index)}</span><span class="stat-note muted">Typical now ${int(it.typical)}</span></div>`
+            : `<div><span class="stat-label">vs. typical day</span><span class="stat-value accent">${times(it.gain24 / cat.daily)}</span><span class="stat-note muted">Typical ${int(cat.daily)}/day</span></div>`}
+          <div><span class="stat-label">Est. sales</span><span class="stat-value">${int(it.sales)}</span></div>
+          <div><span class="stat-label">Category median</span><span class="stat-value">${cat.price} R$</span><span class="stat-note muted">${it.price > cat.price ? "This item costs more" : it.price < cat.price ? "This item costs less" : "Same price"}</span></div>
+        </div>
+        <div class="drawer-section">
+          <div class="subhead"><span>${ch.title}</span><span class="legend"><i class="lg-line"></i>This item <i class="lg-dash"></i>Typical</span></div>
+          <div class="curve" id="modalCurve"></div>
+          <p class="caption muted chart-note">${ch.note}</p>
+        </div>`,
+      foot: `
+        <button class="btn ${following ? "btn-outlined" : "btn-contained"}" type="button" data-follow-item="${it.id}" aria-pressed="${following}">
+          <span class="btn-icon">${stroke(following ? ICON.check : ICON.bell)}</span>${following ? "Following item" : "Follow item"}
+        </button>
+        ${c && !owned ? followCreatorBtn(c, false) : ""}`,
+      after: () => renderChart($("#modalCurve"), ch.cfg),
+    };
   };
+
+  /* Creator details */
+  const creatorDrawer = (c) => {
+    const key = creatorKey(c), owned = has(S.ownedCreators, key), following = has(S.followedCreators, key);
+    const s = creatorStats(c);
+    const all = items.filter((i) => i.creator === c.name);
+    const older = all.filter((i) => !i.isNew).sort((a, b) => b.gain24 - a.gain24);
+    const gain24 = all.reduce((t, i) => t + i.gain24, 0);
+    const newest = s.items.slice().sort((a, b) => a.hours - b.hours);
+    const muted = has(S.mutedOwned, key);
+    const h = hash(c.name) % 360;
+    return {
+      label: "Creator",
+      body: `
+        <div class="drawer-banner" style="${heroBg(c.name)}">
+          <span class="drawer-avatar ${c.type}" style="background:hsl(${h} 45% 42%)" aria-hidden="true">${esc(c.name[0])}</span>
+        </div>
+        <div class="drawer-section with-avatar">
+          <h2 class="modal-title" id="drawerTitle">${esc(c.name)}</h2>
+          <div class="drawer-creator">${typeChip(c)} ${owned ? '<span class="chip small mine">Yours</span>' : following ? '<span class="chip small">Following</span>' : ""}</div>
+          <div class="muted small">${s.items.length} new item${s.items.length === 1 ? "" : "s"} in the last 7 days${older.length ? ` · ${older.length} older item${older.length === 1 ? "" : "s"} still gaining` : ""}</div>
+        </div>
+        <div class="drawer-stats">
+          <div><span class="stat-label">New items, 7 days</span><span class="stat-value">${s.items.length}</span></div>
+          <div><span class="stat-label">Favorites on new items</span><span class="stat-value">${int(s.favorites)}</span></div>
+          <div><span class="stat-label">Best start index</span><span class="stat-value accent">${s.best ? times(s.best.index) : "—"}</span>${s.best ? `<span class="stat-note muted">${esc(s.best.name)}</span>` : ""}</div>
+          <div><span class="stat-label">Favorites, last 24h</span><span class="stat-value">+${int(gain24)}</span><span class="stat-note muted">All tracked items</span></div>
+        </div>
+        <div class="drawer-section">
+          <div class="subhead"><span>New this week</span><span class="muted small">Newest first</span></div>
+          ${newest.length ? cardGrid(newest.map((it) => itemCard(it)), "drawer-grid") : empty("No new items in the last 7 days.")}
+        </div>
+        ${older.length ? `<div class="drawer-section">
+          <div class="subhead"><span>Older items still gaining</span><span class="muted small">By favorites in 24h</span></div>
+          ${cardGrid(older.map((it) => itemCard(it)), "drawer-grid")}
+        </div>` : ""}`,
+      foot: owned
+        ? `<label class="switch drawer-switch"><input type="checkbox" data-mute="${key}"${muted ? "" : " checked"}/><span class="track"></span><span>Performance alerts</span></label>
+           <a class="btn btn-outlined" href="#/creators/verify">Manage</a>`
+        : followCreatorBtn(c, true),
+    };
+  };
+
+  /* Theme details */
+  const themeDrawer = (t) => {
+    const its = t.items.slice().sort((a, b) => b.gain24 - a.gain24);
+    const max = Math.max(...t.daily);
+    const hot = t.growth >= 0.3 && t.perItem >= avgPerItem;
+    const rank = themesByGrowth.indexOf(t) + 1;
+    const bar = (v, cls, label) => `<div class="cmp-row"><span class="cmp-label">${label}</span>
+      <span class="cmp-track"><span class="cmp-fill ${cls}${v < 0 ? " neg" : ""}" style="width:${Math.min(100, Math.abs(v) * 160)}%"></span></span>
+      <b class="cmp-val">${signedPct(v)}</b></div>`;
+    return {
+      label: "Theme",
+      body: `
+        <div class="drawer-hero theme-hero" style="${heroBg(t.name)}">
+          <div class="theme-hero-bars" aria-hidden="true">${t.daily.map((v) => `<span style="height:${Math.max(14, (v / max) * 100)}%"></span>`).join("")}</div>
+          ${hot ? '<span class="tag drawer-tag hot-tag">Standout</span>' : ""}
+        </div>
+        <div class="drawer-section">
+          <h2 class="modal-title" id="drawerTitle">${esc(t.name)}</h2>
+          <div class="muted small">#${rank} of ${themes.length} themes by 3-day growth</div>
+          <div class="drawer-key">
+            <span><span class="delta ${t.growth >= 0 ? "up" : "down"} big-delta">${tri(t.growth >= 0)} ${pct(Math.abs(t.growth), 0)}</span> <span class="muted small">new-item favorites, 3 days</span></span>
+          </div>
+        </div>
+        <div class="drawer-stats">
+          <div><span class="stat-label">New items, 3 days</span><span class="stat-value">${int(t.releases)}</span></div>
+          <div><span class="stat-label">Favorites, 3 days</span><span class="stat-value">+${compact(t.total)}</span></div>
+          <div><span class="stat-label">Favorites per new item</span><span class="stat-value accent">${int(t.perItem)}</span><span class="stat-note muted">Average ${int(avgPerItem)}</span></div>
+          <div><span class="stat-label">Leader</span><span class="stat-value small-value">${t.leader ? `<a class="inline-link" href="#" data-item="${t.leader.id}">${esc(t.leader.name)}</a>` : "—"}</span></div>
+        </div>
+        <div class="drawer-section">
+          <div class="subhead"><span>New favorites per day</span></div>
+          <div class="day-bars">${t.daily.map((v, i) => `<div class="day-bar"><span class="day-val">+${compact(v)}</span><span class="day-fill" style="height:${Math.max(8, (v / max) * 100)}%"></span><span class="day-label">${["2 days ago", "Yesterday", "Today"][i]}</span></div>`).join("")}</div>
+        </div>
+        <div class="drawer-section">
+          <div class="subhead"><span>This week vs. last week</span><span class="chip small ${t.gap > 0 ? "pos-chip" : ""}">${t.gap > 0 ? "Demand outpacing supply" : "Supply outpacing demand"}</span></div>
+          ${bar(t.favGrowth, "fav", "Favorites")}${bar(t.relGrowth, "rel", "New listings")}
+          <p class="caption muted chart-note">${int(t.week.releases[1])} new listings and ${compact(t.week.favorites[1])} favorites in the last 7 days · gap ${t.gap > 0 ? "+" : "−"}${Math.abs(t.gap * 100).toFixed(0)} pts</p>
+        </div>
+        <div class="drawer-section">
+          <div class="subhead"><span>Tracked items</span><span class="muted small">By favorites in 24h</span></div>
+          ${cardGrid(its.map((it) => itemCard(it)), "drawer-grid")}
+        </div>`,
+      foot: `<a class="btn btn-outlined" href="#/trends/radar">All themes</a><a class="btn btn-outlined" href="#/trends/weekly">Weekly trends</a>`,
+    };
+  };
+
+  const renderDrawer = ({ resetScroll = false } = {}) => {
+    const e = top();
+    if (!e) return;
+    const obj = resolve(e);
+    if (!obj) { closeDrawer(); return; }
+    const view = e.kind === "item" ? itemDrawer(obj) : e.kind === "creator" ? creatorDrawer(obj) : themeDrawer(obj);
+    const body = $(".modal-body", modal), keep = body.scrollTop;
+    modal.dataset.kind = e.kind;
+    $(".drawer-label", modal).textContent = view.label;
+    const back = $(".drawer-back", modal);
+    back.hidden = stack.length < 2;
+    if (stack.length > 1) {
+      const prev = resolve(stack[stack.length - 2]);
+      back.setAttribute("aria-label", `Back to ${prev.name}`);
+      back.title = `Back to ${prev.name}`;
+    }
+    body.innerHTML = view.body;
+    body.scrollTop = resetScroll ? 0 : keep;
+    const foot = $(".drawer-foot", modal);
+    foot.innerHTML = view.foot || "";
+    foot.hidden = !view.foot;
+    if (view.after) view.after();
+  };
+
   modal.addEventListener("click", (e) => {
-    if (e.target === modal || e.target.closest(".modal-close")) closeItem();
+    if (e.target === modal || e.target.closest(".modal-close")) return closeDrawer();
+    if (e.target.closest(".drawer-back")) return drawerBack();
+    const nav = e.target.closest("[data-item],[data-creator],[data-theme]");
+    if (nav) {
+      // The drawer re-renders below, which detaches the clicked element. Stop here so the
+      // page-level handler doesn't mistake it for a click on the page and reset the stack.
+      e.preventDefault();
+      e.stopPropagation();
+      if (nav.dataset.item) openDrawer("item", nav.dataset.item, { push: true });
+      else if (nav.dataset.creator) openDrawer("creator", nav.dataset.creator, { push: true });
+      else openDrawer("theme", nav.dataset.theme, { push: true });
+      return;
+    }
     const fi = e.target.closest("[data-follow-item]");
     if (fi) {
+      e.stopPropagation();
       const id = +fi.dataset.followItem, on = !has(S.followedItems, id);
       toggle(S.followedItems, id, on);
       toast(on ? `Following ${itemById.get(id).name}. We'll alert you when it changes.` : `Unfollowed ${itemById.get(id).name}`);
-      renderModal(); refresh();
+      refresh();
     }
     const fc = e.target.closest("[data-follow-creator]");
     if (fc) {
-      const key = fc.dataset.followCreator, c = D.creators.find((x) => creatorKey(x) === key), on = !has(S.followedCreators, key);
+      e.stopPropagation();
+      const key = fc.dataset.followCreator, c = creatorByKey(key), on = !has(S.followedCreators, key);
       toggle(S.followedCreators, key, on);
       toast(on ? `Following ${c.name}` : `Unfollowed ${c.name}`);
-      renderModal(); refresh();
+      refresh();
     }
+    // Links to pages close the drawer (the route change does that too).
+    if (e.target.closest('a[href^="#/"]')) closeDrawer();
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !modal.hidden) { e.stopPropagation(); closeItem(); }
-    if (e.key === "Tab" && !modal.hidden) { // keep focus inside the dialog
-      const f = $$("button, a[href], select, input", modal).filter((x) => !x.disabled);
+    if (modal.hidden) return;
+    if (e.key === "Escape") { e.stopPropagation(); closeDrawer(); }
+    if (e.key === "Backspace" && stack.length > 1 && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); drawerBack(); }
+    if (e.key === "Tab") { // keep focus inside the drawer
+      const f = $$("button, a[href], select, input", modal).filter((x) => !x.disabled && !x.closest("[hidden]"));
       if (!f.length) return;
       if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
       else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
     }
   }, true);
-  // Any [data-item] anywhere opens the item panel.
+  // On the page, [data-item] / [data-creator] / [data-theme] open a fresh drawer.
   document.addEventListener("click", (e) => {
-    const el = e.target.closest("[data-item]");
+    const el = e.target.closest("[data-item],[data-creator],[data-theme]");
     if (!el || modal.contains(el)) return;
     e.preventDefault();
-    openItem(el.dataset.item);
+    if (el.dataset.item) openDrawer("item", el.dataset.item);
+    else if (el.dataset.creator) openDrawer("creator", el.dataset.creator);
+    else openDrawer("theme", el.dataset.theme);
   });
 
   /* =====================================================================
@@ -581,7 +750,7 @@
           <div class="focus-game">
             ${itemIcon(focus, "gicon lg")}
             <div class="game-meta"><a class="focus-name" href="#" data-item="${focus.id}">${esc(focus.name)}</a>
-              <span class="muted small">by ${esc(focus.creator)} · ${focus.category} · on sale ${Math.round(focus.hours / 24)} days</span></div>
+              <span class="muted small">by ${creatorLink(creatorOf(focus))} · ${focus.category} · on sale ${Math.round(focus.hours / 24)} days</span></div>
           </div>
           <div class="focus-stats">
             <div><span class="stat-label">Favorites</span><span class="stat-value">${int(focus.favorites)}</span></div>
@@ -622,9 +791,9 @@
     return `<li class="pulse-item">
       <span class="pulse-rank">${i + 1}</span>
       <div class="pulse-main">
-        <div class="pulse-top"><a class="pulse-name" href="#/trends/radar?theme=${t.slug}">${esc(t.name)}</a><span class="delta up">${tri(true)} ${pct(t.growth, 0)}</span></div>
+        <div class="pulse-top"><a class="pulse-name" href="#" data-theme="${t.slug}">${esc(t.name)}</a><span class="delta up">${tri(true)} ${pct(t.growth, 0)}</span></div>
         <div class="muted small">${int(t.releases)} new items · +${compact(t.total)} favorites in 3 days</div>
-        <div class="muted small">Leader: ${t.leader ? esc(t.leader.name) : "—"}</div>
+        <div class="muted small">Leader: ${t.leader ? `<a class="inline-link" href="#" data-item="${t.leader.id}">${esc(t.leader.name)}</a>` : "—"}</div>
       </div>
       <div class="pulse-bars" data-pulse="${t.slug}" aria-label="New favorites per day, last 3 days">
         ${t.daily.map((v) => `<span style="height:${Math.max(12, (v / max) * 100)}%"></span>`).join("")}
@@ -731,29 +900,20 @@
     if (tab !== "weekly") tab = "radar";
     const head = pageHead("Market Trends", "Spot UGC themes that are taking off and see which items are driving them.");
     if (tab === "radar") {
-      const selected = themes.find((t) => t.slug === params.theme) || themesByGrowth[0];
-      const avgPerItem = themes.reduce((s, t) => s + t.total, 0) / themes.reduce((s, t) => s + t.releases, 0);
       const list = themesByGrowth.slice(0, 8);
-      const tItems = selected.items.slice().sort((a, b) => b.gain24 - a.gain24);
       return `${head}${trendTabs("radar")}
-        <p class="caption muted section-note">New-item favorites over the last 3 days. A theme stands out when favorites are growing fast and each new item draws more favorites than average (${int(avgPerItem)} per item).</p>
+        <p class="caption muted section-note">New-item favorites over the last 3 days. A theme stands out when favorites are growing fast and each new item draws more favorites than average (${int(avgPerItem)} per item). Click a theme to see its items.</p>
         <div class="radar-grid">
           ${list.map((t, i) => {
             const max = Math.max(...t.daily), hot = t.growth >= 0.3 && t.perItem >= avgPerItem;
-            return `<a class="card theme-card${t === selected ? " selected" : ""}" href="#/trends/radar?theme=${t.slug}" aria-current="${t === selected}">
+            return `<a class="card theme-card" href="#" data-theme="${t.slug}" aria-label="${esc(t.name)}, ${pct(t.growth, 0)} favorites growth">
               <div class="theme-top"><span class="pulse-rank">${i + 1}</span><span class="theme-name">${esc(t.name)}</span>${hot ? '<span class="chip small hot">Standout</span>' : ""}</div>
               <div class="theme-growth"><span class="delta ${t.growth >= 0 ? "up" : "down"}">${tri(t.growth >= 0)} ${pct(Math.abs(t.growth), 0)}</span><span class="muted small">favorites, 3 days</span></div>
               <div class="theme-bars">${t.daily.map((v) => `<span style="height:${Math.max(10, (v / max) * 100)}%"></span>`).join("")}</div>
               <div class="theme-stats muted small"><span>${int(t.releases)} new items</span><span>${int(t.perItem)} fav./item</span></div>
             </a>`;
           }).join("")}
-        </div>
-        <section class="card flush" id="themeDetail" aria-labelledby="theme-title">
-          <div class="card-head pad"><div><h2 class="card-title" id="theme-title">${esc(selected.name)}</h2>
-            <p class="card-sub">${int(selected.releases)} new items in 3 days · +${compact(selected.total)} favorites · ${int(selected.perItem)} favorites per new item · growth ${signedPct(selected.growth)}</p></div>
-            <span class="chip">${tItems.length} tracked item${tItems.length === 1 ? "" : "s"}</span></div>
-          <div class="pad-x">${cardGrid(tItems.map((it) => itemCard(it, { variant: "theme", showNew: true })))}</div>
-        </section>`;
+        </div>`;
     }
     const rows = themes.slice().sort((a, b) => b.gap - a.gap).filter((t) => !TF.onlyOutpacing || t.gap > 0);
     const maxAbs = Math.max(...themes.map((t) => Math.max(Math.abs(t.relGrowth), Math.abs(t.favGrowth))));
@@ -770,7 +930,7 @@
           <thead><tr><th scope="col">Theme</th><th scope="col" class="right hide-sm">New listings</th><th scope="col" class="right hide-sm">Favorites</th>
             <th scope="col" class="growth-col">Growth vs. last week</th><th scope="col" class="right">Gap</th></tr></thead>
           <tbody>${rows.map((t) => `<tr>
-            <th scope="row"><a class="theme-link" href="#/trends/radar?theme=${t.slug}">${esc(t.name)}</a>
+            <th scope="row"><a class="theme-link" href="#" data-theme="${t.slug}">${esc(t.name)}</a>
               <div class="muted small">${t.gap > 0 ? "Demand outpacing supply" : "Supply outpacing demand"}</div></th>
             <td class="num hide-sm">${int(t.week.releases[1])}<br><span class="muted small">${signedPct(t.relGrowth)}</span></td>
             <td class="num hide-sm">${compact(t.week.favorites[1])}<br><span class="muted small">${signedPct(t.favGrowth)}</span></td>
@@ -785,15 +945,11 @@
   views.trends.after = (tab, params) => {
     const cb = $("#onlyOutpacing");
     if (cb) cb.addEventListener("change", () => { TF.onlyOutpacing = cb.checked; refresh(); });
-    if (params.theme && $("#themeDetail") && current.scrollToTheme) {
-      current.scrollToTheme = false;
-      $("#themeDetail").scrollIntoView({ behavior: "smooth", block: "start" });
-    }
   };
 
   /* ---------------- Creators ---------------- */
   const creatorTabs = (active) => tabs([["#/creators/tracking", "Creator Tracking", "tracking"], ["#/creators/verify", "Verify Ownership", "verify"]], active);
-  const CR = { expanded: null, followError: "", followType: "user", verifyType: "group", verifyError: "", checking: null };
+  const CR = { followError: "", followType: "user", verifyType: "group", verifyError: "", checking: null };
   // Accepts a numeric ID or a Roblox profile/group URL. Returns { type, id } or { error }.
   const parseCreatorInput = (raw, fallbackType) => {
     const v = raw.trim();
@@ -835,7 +991,7 @@
         </section>
         ${suggestions.length ? `<section class="card" aria-labelledby="sugg-title">
           <h2 class="card-title" id="sugg-title">Creators with strong launches this week</h2>
-          <ul class="sugg-list">${suggestions.map(({ c, s }) => `<li>${avatar(c)}<div class="sugg-main"><b>${esc(c.name)}</b>
+          <ul class="sugg-list">${suggestions.map(({ c, s }) => `<li>${avatar(c)}<div class="sugg-main"><a class="inline-link" href="#" data-creator="${creatorKey(c)}"><b>${esc(c.name)}</b></a>
             <span class="muted small">${s.items.length} new item${s.items.length === 1 ? "" : "s"} · ${compact(s.favorites)} favorites${s.best ? ` · best ${times(s.best.index)}` : ""}</span></div>
             <button class="btn btn-outlined small" type="button" data-follow-key="${creatorKey(c)}">Follow</button></li>`).join("")}</ul>
         </section>` : ""}`;
@@ -875,22 +1031,21 @@
       </section>`;
   };
   const creatorRow = (c, mode) => {
-    const key = creatorKey(c), s = creatorStats(c), open = CR.expanded === key;
+    const key = creatorKey(c), s = creatorStats(c);
     const muted = has(S.mutedOwned, key);
-    return `<li class="creator-row${open ? " open" : ""}">
+    return `<li class="creator-row">
       <div class="creator-main">
-        ${avatar(c)}
-        <div class="creator-info"><b>${esc(c.name)}</b> ${typeChip(c)}
+        <a href="#" data-creator="${key}" tabindex="-1" aria-hidden="true">${avatar(c)}</a>
+        <div class="creator-info"><a class="inline-link" href="#" data-creator="${key}"><b>${esc(c.name)}</b></a> ${typeChip(c)}
           <div class="muted small">${s.items.length} new item${s.items.length === 1 ? "" : "s"} this week · ${compact(s.favorites)} favorites${s.best ? ` · best start ${times(s.best.index)}` : ""}</div></div>
         <div class="creator-actions">
-          ${s.items.length ? `<button class="btn btn-text small" type="button" data-expand="${key}" aria-expanded="${open}">${open ? "Hide items" : "View items"}</button>` : ""}
+          <button class="btn btn-text small" type="button" data-creator="${key}">Details</button>
           ${mode === "owned"
             ? `<label class="switch" title="Performance alerts"><input type="checkbox" data-mute="${key}"${muted ? "" : " checked"}/><span class="track"></span><span class="small">Alerts</span></label>
                <button class="btn btn-text small danger" type="button" data-unown="${key}">Remove</button>`
             : `<button class="btn btn-outlined small" type="button" data-unfollow="${key}">Unfollow</button>`}
         </div>
       </div>
-      ${open ? `<div class="creator-items">${cardGrid(s.items.map((it) => itemCard(it, { variant: "mini" })), "compact")}</div>` : ""}
     </li>`;
   };
   views.creators.after = (tab) => {
@@ -907,9 +1062,10 @@
       if (has(S.ownedCreators, key)) { CR.followError = `${c.name} is already verified as yours, so you get its alerts already.`; return refresh(); }
       if (has(S.followedCreators, key)) { CR.followError = `You already follow ${c.name}.`; return refresh(); }
       toggle(S.followedCreators, key, true);
-      CR.followError = ""; CR.followType = p.type; CR.expanded = key;
+      CR.followError = ""; CR.followType = p.type;
       toast(`Following ${c.name}`);
       refresh();
+      openDrawer("creator", key); // show what you just followed
     });
     const vf = $("#verifyForm");
     if (vf) vf.addEventListener("submit", (e) => {
@@ -929,10 +1085,9 @@
   };
   // Creator actions use delegation so they survive re-renders.
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-expand],[data-unfollow],[data-follow-key],[data-unown],[data-check],[data-cancel],[data-copy]");
+    const t = e.target.closest("[data-unfollow],[data-follow-key],[data-unown],[data-check],[data-cancel],[data-copy]");
     if (!t || modal.contains(t)) return;
     const name = (key) => (D.creators.find((c) => creatorKey(c) === key) || {}).name;
-    if (t.dataset.expand) { CR.expanded = CR.expanded === t.dataset.expand ? null : t.dataset.expand; return refresh(); }
     if (t.dataset.unfollow) { toggle(S.followedCreators, t.dataset.unfollow, false); toast(`Unfollowed ${name(t.dataset.unfollow)}`); return refresh(); }
     if (t.dataset.followKey) { toggle(S.followedCreators, t.dataset.followKey, true); toast(`Following ${name(t.dataset.followKey)}`); return refresh(); }
     if (t.dataset.unown) { toggle(S.ownedCreators, t.dataset.unown, false); toast(`${name(t.dataset.unown)} is no longer verified as yours`); return refresh(); }
@@ -985,7 +1140,7 @@
             <span class="alert-icon ${a.type}">${stroke(ICON[a.type])}</span>
             <div class="alert-body">
               <div class="alert-text">${esc(a.text)}</div>
-              <div class="muted small"><span class="src ${mine ? "mine" : ""}">${mine ? "My items" : "Following"}</span> · ${esc(it.creator)} · ${ago(a.at)}${read ? "" : ' · <b class="unread-label">Unread</b>'}</div>
+              <div class="muted small"><span class="src ${mine ? "mine" : ""}">${mine ? "My items" : "Following"}</span> · ${creatorLink(creatorOf(it))} · ${ago(a.at)}${read ? "" : ' · <b class="unread-label">Unread</b>'}</div>
             </div>
             <div class="feed-actions">
               <button class="btn btn-outlined small" type="button" data-item="${it.id}" data-alert="${a.id}">${stroke(ICON.open)} Open item</button>
@@ -1040,15 +1195,19 @@
     if (view && view.after) view.after(tab, params);
     if (keepScroll) scrollTo(0, y);
   };
-  const refresh = () => render(true);
+  // Re-render the page and, if open, the drawer (follow states etc. may have changed).
+  const refresh = () => { render(true); if (stack.length) renderDrawer(); };
   const onRoute = () => {
     const next = parseHash();
     const samePage = next.page === current.page && next.tab === current.tab;
-    current = { ...next, scrollToTheme: next.page === "trends" && !!next.params.theme && samePage };
+    current = next;
     render(samePage);
     if (!samePage) scrollTo(0, 0);
     setDrawer(false);
-    if (!modal.hidden) closeItem();
+    closeDrawer();
+    if (next.params.theme && themeBySlug(next.params.theme)) openDrawer("theme", next.params.theme);
+    if (next.params.creator && creatorByKey(next.params.creator)) openDrawer("creator", next.params.creator);
+    if (next.params.item && itemById.get(+next.params.item)) openDrawer("item", next.params.item);
   };
   addEventListener("hashchange", onRoute);
 
@@ -1129,7 +1288,7 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       if (current.page === "overview") renderChart($("#curve"), itemChart(byIndex[0]).cfg);
-      if (!modal.hidden && modalItem) renderChart($("#modalCurve"), itemChart(modalItem).cfg);
+      if (!modal.hidden && top() && top().kind === "item") renderChart($("#modalCurve"), itemChart(resolve(top())).cfg);
     }, 120);
   });
 

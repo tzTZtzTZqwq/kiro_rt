@@ -865,3 +865,75 @@ body.modal-open .appbar { right: var(--sbw, 0px); }
 /* <button> elements default to a grey fill; outlined and text buttons should be transparent. */
 button.btn-outlined, button.btn-text { background-color: transparent; }
 button.btn-outlined:hover { background-color: rgba(var(--primary-ch) / 0.06); }
+
+/* =====================================================================
+   Shared drawer: back button, creator and theme layouts
+   ===================================================================== */
+.drawer-bar { padding-left: 12px; }
+.drawer-back { color: var(--text-2); margin-right: -4px; }
+.drawer-back svg { width: 22px; height: 22px; fill: none; }
+.drawer-back[hidden] { display: none; }
+.drawer-bar .drawer-label { margin-right: auto; padding-left: 8px; }
+.inline-link { color: inherit; text-decoration: underline; text-decoration-color: rgba(var(--primary-ch) / 0.4); text-underline-offset: 2px; }
+.inline-link:hover { color: var(--primary); text-decoration-color: currentColor; }
+.drawer-themes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.drawer-themes .muted { margin-right: 2px; }
+.theme-chip { cursor: pointer; }
+.theme-chip:hover { background: rgba(var(--primary-ch) / 0.16); color: var(--primary); }
+
+/* Item cards inside the drawer: three per row */
+.item-grid.drawer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.drawer-grid .ic-body { padding: 8px 8px 9px; }
+.drawer-grid .ic-name { font-size: 0.82rem; }
+.drawer-grid .ic-row { flex-wrap: wrap; gap: 2px 6px; margin-top: 4px; }
+.drawer-grid .ic-price, .drawer-grid .ic-fav { font-size: 0.76rem; }
+.drawer-grid .ic-initials { font-size: 1.3rem; }
+.drawer-grid .item-card:hover { transform: none; }
+.modal-body .empty { padding: 16px 0; text-align: left; }
+
+/* Creator */
+.drawer-banner { position: relative; height: 110px; }
+.drawer-banner::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 30% 0%, rgba(255, 255, 255, 0.3), transparent 60%); }
+.drawer-avatar {
+  position: absolute; z-index: 1; left: 20px; bottom: -36px; width: 76px; height: 76px;
+  display: grid; place-items: center; font-size: 2rem; font-weight: 700; color: #fff;
+  border-radius: 50%; border: 4px solid var(--paper); box-shadow: var(--shadow-1);
+}
+.drawer-avatar.group { border-radius: 18px; }
+.dark .drawer-avatar { border-color: #1b1e25; }
+.drawer-section.with-avatar { padding-top: 46px; }
+.drawer-switch { margin-right: auto; color: var(--text); font-size: 0.9rem; }
+
+/* Theme */
+.theme-hero { aspect-ratio: auto; height: 150px; align-items: end; }
+.theme-hero-bars { position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 10px; height: 100px; width: 60%; margin-bottom: 18px; }
+.theme-hero-bars span { flex: 1; border-radius: 6px 6px 0 0; background: rgba(255, 255, 255, 0.45); }
+.theme-hero-bars span:last-child { background: rgba(255, 255, 255, 0.92); }
+.tag.hot-tag { background: var(--brand); color: var(--brand-text); }
+.big-delta { font-size: 1.25rem; }
+.big-delta .tri { width: 12px; height: 12px; }
+.stat-value.small-value { font-size: 0.95rem; line-height: 1.3; }
+.day-bars { display: flex; align-items: flex-end; gap: 12px; height: 150px; padding-top: 4px; }
+.day-bar { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.day-fill { width: 100%; border-radius: 6px 6px 0 0; background: rgba(var(--primary-ch) / 0.35); }
+.day-bar:last-child .day-fill { background: var(--primary); }
+.day-val { font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.day-label { font-size: 0.72rem; color: var(--text-2); }
+.cmp-row { display: grid; grid-template-columns: 92px 1fr 52px; align-items: center; gap: 10px; margin: 8px 0; }
+.cmp-label { font-size: 0.85rem; color: var(--text-2); }
+.cmp-track { height: 10px; border-radius: 5px; background: var(--head-bg); overflow: hidden; }
+.cmp-fill { display: block; height: 100%; border-radius: 5px; }
+.cmp-fill.fav { background: var(--primary); }
+.cmp-fill.rel { background: var(--text-2); opacity: 0.55; }
+.cmp-fill.neg { background: var(--red); opacity: 0.6; }
+.cmp-val { text-align: right; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.chip.pos-chip { background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green); border-color: transparent; }
+
+/* Radar cards are now plain openers (no selected state) */
+.theme-card { color: var(--text); }
+.theme-card:hover .theme-name { color: var(--primary); }
+
+@media (max-width: 479.95px) {
+  .item-grid.drawer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drawer-avatar { left: 16px; }
+}
