@@ -1,80 +1,16 @@
 (() => {
-  const $ = (s) => document.querySelector(s);
-  const $$ = (s) => [...document.querySelectorAll(s)];
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const root = document.documentElement;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-  /* ---------- Icons (Material icon paths used by the original site) ---------- */
-  const PATHS = {
-    home: "M10 19v-5h4v5c0 .55.45 1 1 1h3c.55 0 1-.45 1-1v-7h1.7c.46 0 .68-.57.33-.87L12.67 3.6c-.38-.34-.96-.34-1.34 0l-8.36 7.53c-.34.3-.13.87.33.87H5v7c0 .55.45 1 1 1h3c.55 0 1-.45 1-1",
-    analytics: "M11 3.18v17.64c0 .64-.59 1.12-1.21.98C5.32 20.8 2 16.79 2 12s3.32-8.8 7.79-9.8c.62-.14 1.21.34 1.21.98m2.03 0v6.81c0 .55.45 1 1 1h6.79c.64 0 1.12-.59.98-1.22-.85-3.76-3.8-6.72-7.55-7.57-.63-.14-1.22.34-1.22.98m0 10.83v6.81c0 .64.59 1.12 1.22.98 3.76-.85 6.71-3.82 7.56-7.58.14-.62-.35-1.22-.98-1.22h-6.79c-.56.01-1.01.46-1.01 1.01",
-    games: "m21.58 16.09-1.09-7.66C20.21 6.46 18.52 5 16.53 5H7.47C5.48 5 3.79 6.46 3.51 8.43l-1.09 7.66C2.2 17.63 3.39 19 4.94 19c.68 0 1.32-.27 1.8-.75L9 16h6l2.25 2.25c.48.48 1.13.75 1.8.75 1.56 0 2.75-1.37 2.53-2.91M11 11H9v2H8v-2H6v-1h2V8h1v2h2zm4-1c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1m2 3c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1",
-    publishers: "M13 16h-2c-.55 0-1-.45-1-1H3.01v4c0 1.1.9 2 2 2H19c1.1 0 2-.9 2-2v-4h-7c0 .55-.45 1-1 1m7-9h-4c0-2.21-1.79-4-4-4S8 4.79 8 7H4c-1.1 0-2 .9-2 2v3c0 1.11.89 2 2 2h6v-1c0-.55.45-1 1-1h2c.55 0 1 .45 1 1v1h6c1.1 0 2-.9 2-2V9c0-1.1-.9-2-2-2M10 7c0-1.1.9-2 2-2s2 .9 2 2H9.99z",
-    tags: "m21.41 11.58-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58s1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41s-.23-1.06-.59-1.42M5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7",
-    years: "M17 2c-.55 0-1 .45-1 1v1H8V3c0-.55-.45-1-1-1s-1 .45-1 1v1H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-1V3c0-.55-.45-1-1-1m2 18H5V10h14zm-8-7c0-.55.45-1 1-1s1 .45 1 1-.45 1-1 1-1-.45-1-1m-4 0c0-.55.45-1 1-1s1 .45 1 1-.45 1-1 1-1-.45-1-1m8 0c0-.55.45-1 1-1s1 .45 1 1-.45 1-1 1-1-.45-1-1m-4 4c0-.55.45-1 1-1s1 .45 1 1-.45 1-1 1-1-.45-1-1m-4 0c0-.55.45-1 1-1s1 .45 1 1-.45 1-1 1-1-.45-1-1m8 0c0-.55.45-1 1-1s1 .45 1 1-.45 1-1 1-1-.45-1-1",
-    blog: "M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2m-6 14H8c-.55 0-1-.45-1-1s.45-1 1-1h5c.55 0 1 .45 1 1s-.45 1-1 1m3-4H8c-.55 0-1-.45-1-1s.45-1 1-1h8c.55 0 1 .45 1 1s-.45 1-1 1m0-4H8c-.55 0-1-.45-1-1s.45-1 1-1h8c.55 0 1 .45 1 1s-.45 1-1 1",
-    about: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2m0 15c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1m1-8h-2V7h2z",
-    pricing: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2m.88 15.76v.36c0 .48-.39.88-.88.88-.48 0-.88-.39-.88-.88v-.42c-.63-.15-1.93-.61-2.69-2.1-.23-.44-.01-.99.45-1.18l.07-.03c.41-.17.87 0 1.08.39.32.61.95 1.37 2.12 1.37.93 0 1.98-.48 1.98-1.61 0-.96-.7-1.46-2.28-2.03-1.1-.39-3.35-1.03-3.35-3.31 0-.1.01-2.4 2.62-2.96v-.36c0-.49.4-.88.88-.88s.88.39.88.88v.37c1.07.19 1.75.76 2.16 1.3.34.44.16 1.08-.36 1.3-.36.15-.78.03-1.02-.28-.28-.38-.78-.77-1.6-.77-.7 0-1.81.37-1.81 1.39 0 .95.86 1.31 2.64 1.9 2.4.83 3.01 2.05 3.01 3.45 0 2.63-2.5 3.13-3.02 3.22",
-    moon: "M9.37 5.51c-.18.64-.27 1.31-.27 1.99 0 4.08 3.32 7.4 7.4 7.4.68 0 1.35-.09 1.99-.27C17.45 17.19 14.93 19 12 19c-3.86 0-7-3.14-7-7 0-2.93 1.81-5.45 4.37-6.49M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1",
-    sun: "M12 9c1.65 0 3 1.35 3 3s-1.35 3-3 3-3-1.35-3-3 1.35-3 3-3m0-2c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5M2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1m18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1M11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1m0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1M5.99 4.58c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41zm12.37 12.37c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0 .39-.39.39-1.03 0-1.41zm1.06-10.96c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0zM7.05 18.36c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0z",
-  };
-  const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
-
-  /* ---------- Sidebar navigation ---------- */
-  const NAV_ICONS = {
-    overview: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
-    catalog: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
-    trends: "M3 17l6-6 4 4 8-8M15 7h6v6",
-    creators: "M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M22 20v-1.5a4 4 0 0 0-3-3.85M16 4.15a3.5 3.5 0 0 1 0 6.7",
-    alerts: "M18 16v-5a6 6 0 0 0-12 0v5l-2 2h16zM10 21a2 2 0 0 0 4 0",
-    signal: "M22 12h-4l-3 8-6-16-3 8H2",
-    category: "M12 3v9h9A9 9 0 1 1 12 3zM15 2.5A9 9 0 0 1 21.5 9H15z",
-    timing: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
-    visual: "M20 11V5H4v14h7M4 15l4-4 3 3M16.5 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18.7 19.2 21 21.5",
-    planner: "M3 6h18v15H3zM3 10h18M8 3v5M16 3v5M9 15.5l2 2 4-4",
-    account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
-  };
-  const navIcon = (name) =>
-    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${NAV_ICONS[name]}"/></svg>`;
-  // [group, [[icon, label, href, selected?], ...]]
-  const NAV = [
-    ["Workspace", [
-      ["overview", "Overview", "#", true],
-      ["catalog", "Catalog", "#"],
-      ["trends", "Market Trends", "#"],
-      ["creators", "Creators", "#"],
-      ["alerts", "Alerts", "#"],
-    ]],
-    ["Research", [
-      ["signal", "Signal Performance", "#"],
-      ["category", "Category Insights", "#"],
-      ["timing", "Launch Timing", "#"],
-      ["visual", "Visual Search", "#"],
-    ]],
-    ["Tools", [
-      ["planner", "Launch Planner", "#"],
-    ]],
-    ["Account", [
-      ["account", "Account", "#"],
-    ]],
-  ];
-  $("#nav").innerHTML = NAV.map(([group, items]) => {
-    const id = "nav-" + group.toLowerCase();
-    return `<div class="nav-group" role="group" aria-labelledby="${id}">
-      <div class="nav-group-label" id="${id}"><span class="nav-text">${group}</span></div>
-      <ul class="nav-list">${items.map(([icon, label, href, selected]) => `
-        <li><a class="nav-item${selected ? " selected" : ""}" href="${href}"${selected ? ' aria-current="page"' : ""} title="${label}">
-          <span class="nav-icon">${navIcon(icon)}</span><span class="nav-text">${label}</span>
-        </a></li>`).join("")}
-      </ul>
-    </div>`;
-  }).join("");
-
-  /* ---------- Formatting helpers ---------- */
   const D = window.DATA;
-  const byId = new Map(D.items.map((g) => [g.id, g]));
+  const HOUR = 3600000;
+
+  /* =====================================================================
+     Formatting
+     ===================================================================== */
   const int = (n) => Math.round(n).toLocaleString("en-US");
-  // Compact numbers: 18,400,000 → 18.4M, 719,000 → 719K
+  // 18,400,000 → 18.4M · 719,000 → 719K
   const compact = (n) => {
     const fmt = (v, unit) => (v >= 100 ? Math.round(v) : +v.toFixed(1)) + unit;
     if (n >= 1e9) return fmt(n / 1e9, "B");
@@ -82,28 +18,215 @@
     if (n >= 1e4) return fmt(n / 1e3, "K");
     return int(n);
   };
-  const CAT_SINGULAR = { Hats: "hat", Hair: "hair item", Face: "face accessory", Neck: "neck accessory", Shoulder: "shoulder accessory", Back: "back accessory", Waist: "waist accessory", Shirts: "shirt", Pants: "pair of pants", Bundles: "bundle" };
-  const catName = (c) => CAT_SINGULAR[c] || c.toLowerCase();
   const pct = (x, d = 1) => (x * 100).toFixed(d) + "%";
+  const signedPct = (x, d = 0) => (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(d) + "%";
   const times = (x) => (x >= 10 ? x.toFixed(0) : x.toFixed(1)) + "×";
   const md = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const ago = (iso) => {
     const mins = Math.round((D.now - new Date(iso)) / 60000);
     if (mins < 60) return `${Math.max(mins, 1)} min ago`;
     const h = Math.round(mins / 60);
-    return h < 24 ? `${h} hour${h === 1 ? "" : "s"} ago` : `${Math.round(h / 24)} days ago`;
+    if (h < 24) return `${h} hour${h === 1 ? "" : "s"} ago`;
+    const d = Math.round(h / 24);
+    return `${d} day${d === 1 ? "" : "s"} ago`;
   };
+  const age = (hours) => {
+    if (hours < 24) return `${Math.round(hours)}h`;
+    const d = hours / 24;
+    if (d < 60) return `${Math.floor(d)}d`;
+    if (d < 365) return `${Math.round(d / 30)} mo`;
+    return `${+(d / 365).toFixed(1)} yr`;
+  };
+  const CAT_SINGULAR = { Hats: "hat", Hair: "hair item", Face: "face accessory", Neck: "neck accessory", Shoulder: "shoulder accessory", Back: "back accessory", Waist: "waist accessory", Shirts: "shirt", Pants: "pair of pants", Bundles: "bundle" };
+  const catName = (c) => CAT_SINGULAR[c] || c.toLowerCase();
+  const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+
+  /* =====================================================================
+     Icons
+     ===================================================================== */
+  const THEME_ICONS = {"moon": "M9.37 5.51c-.18.64-.27 1.31-.27 1.99 0 4.08 3.32 7.4 7.4 7.4.68 0 1.35-.09 1.99-.27C17.45 17.19 14.93 19 12 19c-3.86 0-7-3.14-7-7 0-2.93 1.81-5.45 4.37-6.49M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1", "sun": "M12 9c1.65 0 3 1.35 3 3s-1.35 3-3 3-3-1.35-3-3 1.35-3 3-3m0-2c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5M2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1m18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1M11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1m0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1M5.99 4.58c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41zm12.37 12.37c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0 .39-.39.39-1.03 0-1.41zm1.06-10.96c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0zM7.05 18.36c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0z"};
+  const fillIcon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const stroke = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const tri = (up) => `<svg class="tri" viewBox="0 0 10 10" aria-hidden="true"><path d="${up ? "M5 1.5 9.5 8.5H.5z" : "M5 8.5.5 1.5h9z"}"/></svg>`;
-  const stroke = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const ICON = {
     spike: "M3 17l6-6 4 4 8-8M15 7h6v6",
     rank: "M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z",
     milestone: "M5 21V4M5 4h11l-2 4 2 4H5",
     drop: "M3 7l6 6 4-4 8 8M21 11v6h-6",
+    new: "M12 5v14M5 12h14",
     bell: "M18 16v-5a6 6 0 0 0-12 0v5l-2 2h16zM10 21a2 2 0 0 0 4 0",
     check: "M5 12l5 5 9-9",
     bulb: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z",
+    close: "M6 6l12 12M18 6 6 18",
+    shield: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z M9 12l2 2 4-4",
+    copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+    open: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
+    chevron: "M9 6l6 6-6 6",
+    group: "M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M22 20v-1.5a4 4 0 0 0-3-3.85M16 4.15a3.5 3.5 0 0 1 0 6.7",
+    user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
   };
+
+  /* =====================================================================
+     Persistent state (localStorage when available, memory otherwise)
+     ===================================================================== */
+  const store = (key, initial) => {
+    let value;
+    try { const raw = localStorage.getItem(key); value = raw ? JSON.parse(raw) : initial; } catch { value = initial; }
+    return {
+      get: () => value,
+      set: (v) => { value = v; try { localStorage.setItem(key, JSON.stringify(v)); } catch {} },
+    };
+  };
+  const creatorKey = (c) => `${c.type}:${c.robloxId}`;
+  const S = {
+    followedCreators: store("ugc.followedCreators", D.creators.filter((c) => c.followed).map(creatorKey)),
+    ownedCreators: store("ugc.ownedCreators", D.creators.filter((c) => c.owned).map(creatorKey)),
+    mutedOwned: store("ugc.mutedOwned", []), // owned creators with performance alerts turned off
+    followedItems: store("ugc.followedItems", []),
+    readAlerts: store("ugc.readAlerts", D.alerts.filter((a) => a.read).map((a) => a.id)),
+    pending: store("ugc.pendingVerifications", {}), // creatorKey → code
+  };
+  const has = (st, v) => st.get().includes(v);
+  const toggle = (st, v, on) => {
+    const list = st.get().filter((x) => x !== v);
+    if (on ?? !has(st, v)) list.push(v);
+    st.set(list);
+  };
+
+  /* =====================================================================
+     Derived data
+     ===================================================================== */
+  const creatorsByName = new Map(D.creators.map((c) => [c.name, c]));
+  const creatorOf = (item) => creatorsByName.get(item.creator);
+  const isOwnedItem = (item) => { const c = creatorOf(item); return !!c && has(S.ownedCreators, creatorKey(c)); };
+  const isFollowedCreatorItem = (item) => { const c = creatorOf(item); return !!c && has(S.followedCreators, creatorKey(c)); };
+
+  const typicalAt = (cat, hours) => D.categories[cat].base * Math.pow(Math.max(hours, 0) / 24, 0.9);
+
+  // Cumulative favorites of a new item after h hours on sale.
+  const favAt = (it, h) => {
+    if (h >= it.hours) return it.favorites;
+    if (h <= 0) return 0;
+    const shape = D.curveShape[it.id] ?? 1.1;
+    const early = 0.75 + (hash(it.name) % 30) / 100; // how front-loaded the first day is
+    if (it.hours <= 24) return Math.round(it.favorites * Math.pow(h / it.hours, 0.9));
+    const curve = D.curves[it.id];
+    const atDay = (d) => (curve && curve[d - 1] != null ? curve[d - 1] : it.favorites * Math.pow((d * 24) / it.hours, shape));
+    if (h <= 24) return Math.round(atDay(1) * Math.pow(h / 24, early));
+    if (curve) {
+      const d0 = Math.floor(h / 24), d1 = Math.min(d0 + 1, Math.ceil(it.hours / 24));
+      const v0 = atDay(d0), v1 = d1 * 24 >= it.hours ? it.favorites : atDay(d1);
+      const t0 = d0 * 24, t1 = Math.min(d1 * 24, it.hours);
+      return Math.round(v0 + ((v1 - v0) * (h - t0)) / (t1 - t0 || 1));
+    }
+    return Math.round(atDay(h / 24));
+  };
+
+  const items = [];
+  D.newItems.forEach(([id, name, creator, category, hours, favorites, sales, price]) => {
+    const it = { id, name, creator, category, hours, favorites, sales, price, isNew: true };
+    it.typical = Math.round(typicalAt(category, hours));
+    it.index = favorites / typicalAt(category, hours);
+    it.gain24 = hours <= 24 ? favorites : favorites - favAt(it, hours - 24);
+    it.windows = {};
+    [6, 12, 24].forEach((w) => {
+      if (hours >= w) {
+        const f = favAt(it, w);
+        it.windows[w] = { favorites: f, typical: typicalAt(category, w), index: f / typicalAt(category, w) };
+      }
+    });
+    items.push(it);
+  });
+  D.establishedItems.forEach(([id, name, creator, category, days, favorites, gain24, sales, price]) => {
+    items.push({ id, name, creator, category, hours: days * 24, favorites, gain24, sales, price, isNew: false });
+  });
+  const itemById = new Map(items.map((i) => [i.id, i]));
+  const newItems = items.filter((i) => i.isNew);
+  const byIndex = newItems.slice().sort((a, b) => b.index - a.index);
+
+  // Daily favorites gained over the last 14 days for an established item (last value = last 24h).
+  const dailyGains = (it) => {
+    const h = hash(it.name), floor = 0.35 + (h % 30) / 100;
+    return Array.from({ length: 14 }, (_, i) => {
+      if (i === 13) return it.gain24;
+      const trend = floor + (1 - floor) * Math.pow(i / 13, 2);
+      return Math.round(it.gain24 * trend * (1 + 0.08 * Math.sin(i * 1.7 + h)));
+    });
+  };
+
+  const themes = D.themes.map((t) => {
+    const its = t.itemIds.map((id) => itemById.get(id)).filter(Boolean);
+    const leader = its.slice().sort((a, b) => b.gain24 - a.gain24)[0];
+    const w = t.week;
+    const relGrowth = (w.releases[1] - w.releases[0]) / w.releases[0];
+    const favGrowth = (w.favorites[1] - w.favorites[0]) / w.favorites[0];
+    return {
+      ...t, items: its, leader,
+      growth: (t.daily[2] - t.daily[0]) / t.daily[0],
+      total: t.daily.reduce((s, v) => s + v, 0),
+      perItem: t.daily.reduce((s, v) => s + v, 0) / t.releases,
+      relGrowth, favGrowth, gap: favGrowth - relGrowth,
+      slug: t.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
+    };
+  });
+  const themesByGrowth = themes.slice().sort((a, b) => b.growth - a.growth);
+
+  // Alerts visible to the user right now.
+  const alertSource = (a) => (isOwnedItem(itemById.get(a.itemId)) ? "mine" : "following");
+  const visibleAlerts = () => D.alerts
+    .filter((a) => {
+      const it = itemById.get(a.itemId);
+      if (!it) return false;
+      if (isOwnedItem(it)) return !has(S.mutedOwned, creatorKey(creatorOf(it)));
+      return isFollowedCreatorItem(it) || has(S.followedItems, it.id);
+    })
+    .sort((a, b) => new Date(b.at) - new Date(a.at));
+  const isRead = (a) => has(S.readAlerts, a.id);
+  const unreadCount = () => visibleAlerts().filter((a) => !isRead(a)).length;
+
+  /* =====================================================================
+     Small UI pieces
+     ===================================================================== */
+  const initials = (n) => n.replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+  const itemIcon = (it, cls = "gicon") => {
+    const h = hash(it.name) % 360;
+    return `<span class="${cls}" style="background:linear-gradient(135deg,hsl(${h} 55% 48%),hsl(${(h + 55) % 360} 55% 34%))" aria-hidden="true">${esc(initials(it.name))}</span>`;
+  };
+  const avatar = (c) => {
+    const h = hash(c.name) % 360;
+    return `<span class="avatar ${c.type}" style="background:hsl(${h} 45% 42%)" aria-hidden="true">${esc(c.name[0])}</span>`;
+  };
+  // Clickable item name cell. data-item opens the item panel.
+  const itemCell = (it, sub) => `
+    <a class="game-link" href="#" data-item="${it.id}">
+      ${itemIcon(it)}
+      <span class="game-meta">
+        <span class="game-title">${esc(it.name)}</span>
+        <span class="game-date">${sub ?? `${esc(it.creator)} · ${it.category}`}</span>
+      </span>
+    </a>`;
+  const indexChip = (x) => `<span class="ix ${x >= 1 ? "up" : "down"}">${times(x)}</span>`;
+  const empty = (msg) => `<div class="empty">${msg}</div>`;
+  const pageHead = (title, lead) => `
+    <header class="page-head">
+      <h1 class="h3">${title}</h1>
+      ${lead ? `<p class="lead">${lead}</p>` : ""}
+    </header>`;
+  const tabs = (list, active) => `
+    <nav class="tabs" aria-label="Sections">
+      ${list.map(([href, label, key]) => `<a class="tab${key === active ? " active" : ""}" href="${href}"${key === active ? ' aria-current="page"' : ""}>${label}</a>`).join("")}
+    </nav>`;
+  const segmented = (name, options, value) => `
+    <div class="segmented" role="group" data-seg="${name}">
+      ${options.map(([v, label]) => `<button type="button" data-value="${v}" class="${String(v) === String(value) ? "active" : ""}" aria-pressed="${String(v) === String(value)}">${label}</button>`).join("")}
+    </div>`;
+  const select = (name, options, value, label) => `
+    <label class="select"><span class="sr-only">${label}</span>
+      <select data-select="${name}" aria-label="${label}">
+        ${options.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(value) ? " selected" : ""}>${esc(l)}</option>`).join("")}
+      </select>
+    </label>`;
+  const categoryOptions = [["all", "All categories"], ...Object.keys(D.categories).map((c) => [c, c])];
 
   /* ---------- Tooltip & toast ---------- */
   const tip = $("#tooltip");
@@ -114,10 +237,9 @@
     if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
     tip.style.left = x + "px"; tip.style.top = y + "px";
   };
-  const showTip = (html, e) => { tip.innerHTML = html; tip.classList.add("show"); moveTip(e); };
   const hideTip = () => tip.classList.remove("show");
   const bindTip = (el, html) => {
-    el.addEventListener("mouseenter", (e) => showTip(typeof html === "function" ? html() : html, e));
+    el.addEventListener("mouseenter", (e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.classList.add("show"); moveTip(e); });
     el.addEventListener("mousemove", moveTip);
     el.addEventListener("mouseleave", hideTip);
   };
@@ -130,259 +252,833 @@
     toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
   };
 
-  /* ---------- Game artwork placeholder (square, like Roblox icons) ---------- */
-  const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
-  const initials = (n) => n.replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-  const icon = (g, cls = "gicon") => {
-    const h = hue(g.name);
-    return `<span class="${cls}" style="background:linear-gradient(135deg,hsl(${h} 55% 48%),hsl(${(h + 55) % 360} 55% 34%))" aria-hidden="true">${esc(initials(g.name))}</span>`;
+  /* =====================================================================
+     Line chart: series (solid) vs benchmark (dashed)
+     ===================================================================== */
+  const niceMax = (v) => {
+    const rough = (v * 1.05) / 4 || 1;
+    const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+    return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((k) => k * mag).find((s) => s >= rough) * 4;
   };
-
-  /* ---------- Header note ---------- */
-  const start = new Date(D.now.getTime() - 6 * 86400000);
-  $("#rangeNote").textContent = `UGC items put on sale in the last 7 days (${md(start)} – ${md(D.now)}) · sample data`;
-
-  /* ---------- Key numbers ---------- */
-  const m = D.market;
-  const change = (o) => (o.cur - o.prev) / o.prev;
-  const kpis = [
-    { label: "New UGC items this week", value: int(m.releases.cur), delta: change(m.releases), deltaText: pct(Math.abs(change(m.releases))) },
-    { label: "Favorites on new items", value: compact(m.favorites.cur), delta: change(m.favorites), deltaText: pct(Math.abs(change(m.favorites))) },
-    { label: "Estimated sales of new items", value: compact(m.sales.cur), delta: change(m.sales), deltaText: pct(Math.abs(change(m.sales))) },
-    {
-      label: "New items beating typical", value: pct(m.beatShare.cur),
-      delta: m.beatShare.cur - m.beatShare.prev,
-      deltaText: ((m.beatShare.cur - m.beatShare.prev) * 100).toFixed(1) + " pts",
-      hint: "Share of new items with a start index above 1",
-    },
-  ];
-  $("#kpis").innerHTML = kpis.map((k) => {
-    const up = k.delta >= 0;
-    return `<div class="card kpi">
-      <div class="kpi-label">${k.label}</div>
-      <div class="kpi-value">${k.value}</div>
-      <div class="kpi-foot"><span class="delta ${up ? "up" : "down"}">${tri(up)} ${k.deltaText}</span><span class="muted">vs last week</span></div>
-      ${k.hint ? `<div class="kpi-hint muted">${k.hint}</div>` : ""}
-    </div>`;
-  }).join("");
-
-  /* ---------- Strongest starts ---------- */
-  const ranked = D.items.slice().sort((a, b) => b.index - a.index);
-  const top8 = ranked.slice(0, 8);
-  const maxIndex = top8[0].index;
-  $("#bestBody").innerHTML = top8.map((g, i) => `
-    <tr data-id="${g.id}">
-      <td class="col-rank">${i + 1}</td>
-      <th scope="row">
-        <a class="game-link" href="#">
-          ${icon(g)}
-          <span class="game-meta">
-            <span class="game-title">${esc(g.name)}</span>
-            <span class="game-date">${esc(g.creator)} · ${g.category}</span>
-          </span>
-        </a>
-      </th>
-      <td class="num hide-sm">${g.price} R$</td>
-      <td class="num hide-xs">${g.days}d</td>
-      <td class="num">${int(g.favorites)}</td>
-      <td class="num muted hide-sm">${int(g.typical)}</td>
-      <td class="col-index">
-        <div class="index-cell">
-          <span class="index-bar"><span style="width:${(g.index / maxIndex) * 100}%"></span></span>
-          <b class="index-val">${times(g.index)}</b>
-        </div>
-      </td>
-    </tr>`).join("");
-  $$("#bestBody tr").forEach((tr) => {
-    const g = byId.get(+tr.dataset.id);
-    bindTip(tr.querySelector(".index-cell"),
-      `<b>${esc(g.name)}</b>${int(g.favorites)} favorites ÷ ${int(g.typical)} for a typical new ${catName(g.category)} after ${g.days} day${g.days === 1 ? "" : "s"}<br>= start index ${times(g.index)}`);
-  });
-
-  /* ---------- Spotlight ---------- */
-  const focus = top8[0];
-  const conv = focus.sales / focus.favorites; // share of favorites that became purchases
-  const cat = D.categories[focus.category];
-  const theme = D.themes.find((t) => t.leaderId === focus.id);
-  const curve = D.curves[focus.id] || [];
-  const followKey = "followedUgcItems";
-  // Kept in memory and mirrored to localStorage when it is available.
-  let followedIds;
-  try { followedIds = new Set(JSON.parse(localStorage.getItem(followKey) || "[]")); } catch { followedIds = new Set(); }
-  const getFollowed = () => new Set(followedIds);
-  const setFollowed = (s) => {
-    followedIds = new Set(s);
-    try { localStorage.setItem(followKey, JSON.stringify([...s])); } catch {}
-  };
-
-  const suggestions = (g) => {
-    const out = [];
-    const gains = curve.map((v, i) => v - (curve[i - 1] || 0));
-    const last = gains[gains.length - 1], prev = gains[gains.length - 2];
-    if (g.index >= 5) out.push(`<b>Far ahead of its category.</b> It has ${times(g.index)} the favorites of a typical new ${catName(g.category)}. Follow it and check favorites and sales daily.`);
-    if (conv >= D.typicalConversion * 1.3) {
-      out.push(`<b>Favorites are turning into sales.</b> An estimated ${pct(conv)} of favorites became purchases, vs. about ${pct(D.typicalConversion, 0)} for a typical new item, so the ${g.price} R$ price isn't putting buyers off.`);
-    } else if (conv <= D.typicalConversion * 0.7) {
-      out.push(`<b>Lots of favorites, few sales.</b> Only ${pct(conv)} of favorites became purchases (typical: about ${pct(D.typicalConversion, 0)}). At ${g.price} R$ vs. a ${cat.price} R$ category median, the price may be holding buyers back.`);
-    }
-    if (last != null && prev != null) {
-      const topic = theme ? `the "${theme.name}" theme` : "this theme";
-      out.push(last >= prev
-        ? `<b>Growth is still speeding up.</b> It gained ${int(last)} favorites in the latest day, up from ${int(prev)} the day before. If you want to make something for ${topic}, move early.`
-        : `<b>Growth is slowing.</b> It gained ${int(last)} favorites in the latest day, down from ${int(prev)} the day before. Watch whether the creator releases new colors or a bundle to keep it going.`);
-    }
-    if (g.price > cat.price * 1.2) out.push(`<b>Priced above its category.</b> At ${g.price} R$ it costs ${pct(g.price / cat.price - 1, 0)} more than the ${cat.price} R$ median for new items in ${g.category}, and still leads on favorites, so the design itself is the draw.`);
-    return out.slice(0, 3);
-  };
-
-  const renderFocus = () => {
-    const followed = getFollowed().has(focus.id);
-    $("#focus").innerHTML = `
-      <div class="card-head">
-        <div>
-          <h2 class="card-title" id="focus-title">Spotlight</h2>
-          <p class="card-sub">#1 by start index</p>
-        </div>
-        <button class="btn ${followed ? "btn-outlined" : "btn-contained"}" id="followBtn" type="button" aria-pressed="${followed}">
-          <span class="btn-icon">${stroke(followed ? ICON.check : ICON.bell)}</span>${followed ? "Following" : "Follow"}
-        </button>
-      </div>
-      <div class="focus-game">
-        ${icon(focus, "gicon lg")}
-        <div class="game-meta">
-          <a class="focus-name" href="#">${esc(focus.name)}</a>
-          <span class="muted small">by ${esc(focus.creator)} · ${focus.category} · on sale ${focus.days} days</span>
-        </div>
-      </div>
-      <div class="focus-stats">
-        <div><span class="stat-label">Favorites</span><span class="stat-value">${int(focus.favorites)}</span></div>
-        <div><span class="stat-label">Start index</span><span class="stat-value accent">${times(focus.index)}</span></div>
-        <div><span class="stat-label">Est. sales</span><span class="stat-value">${int(focus.sales)}</span></div>
-        <div><span class="stat-label">Price</span><span class="stat-value">${focus.price} R$</span><span class="stat-note muted">Category median ${cat.price} R$</span></div>
-      </div>
-      <div class="subhead">
-        <span>First-week favorites</span>
-        <span class="legend"><i class="lg-line"></i>This item <i class="lg-dash"></i>Typical</span>
-      </div>
-      <div class="curve" id="curve"></div>
-      <div class="subhead"><span>Suggested next steps</span></div>
-      <ul class="next-steps">${suggestions(focus).map((s) => `<li><span class="ns-icon">${stroke(ICON.bulb)}</span><span>${s}</span></li>`).join("")}</ul>`;
-    renderCurve();
-    $("#followBtn").addEventListener("click", () => {
-      const s = getFollowed();
-      const nowFollowed = !s.has(focus.id);
-      nowFollowed ? s.add(focus.id) : s.delete(focus.id);
-      setFollowed(s);
-      toast(nowFollowed ? `Following ${focus.name}. We'll alert you when it changes.` : `Unfollowed ${focus.name}`);
-      renderFocus();
-    });
-  };
-
-  const renderCurve = () => {
-    const el = $("#curve");
+  const axisNum = (v) => (v >= 1e6 ? +(v / 1e6).toFixed(1) + "M" : v >= 1e3 ? +(v / 1e3).toFixed(1) + "K" : int(v));
+  // cfg: { xs:[{x, label, tip}], xMax, ticks:[{x,label}], series:[v|null], bench:[v], seriesName, benchName, ariaLabel }
+  const renderChart = (el, cfg) => {
     if (!el) return;
     const W = el.clientWidth || 420, H = el.clientHeight || 200;
-    const pad = { t: 10, r: 10, b: 24, l: 46 };
+    const pad = { t: 10, r: 12, b: 24, l: 46 };
     const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
-    const days = 7;
-    const typical = Array.from({ length: days }, (_, i) => D.typicalFavorites(focus.category, i + 1));
-    const rawMax = Math.max(...curve, ...typical);
-    // Round the top of the axis so the 4 tick steps land on round numbers.
-    const rough = (rawMax * 1.05) / 4;
-    const mag = Math.pow(10, Math.floor(Math.log10(rough)));
-    const stepSize = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((k) => k * mag).find((v) => v >= rough);
-    const max = stepSize * 4;
-    const x = (i) => pad.l + (iw * i) / (days - 1);
+    const max = niceMax(Math.max(...cfg.series.filter((v) => v != null), ...cfg.bench));
+    const x = (v) => pad.l + (iw * v) / cfg.xMax;
     const y = (v) => pad.t + ih - (v / max) * ih;
-    const line = (arr) => arr.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
-    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(focus.name)} first-week favorites">
-      <defs><linearGradient id="curveFill" x1="0" y1="0" x2="0" y2="1">
+    const path = (vals) => vals.map((v, i) => (v == null ? null : [x(cfg.xs[i].x), y(v)])).filter(Boolean)
+      .map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(cfg.ariaLabel || "")}">
+      <defs><linearGradient id="fill-${el.id}" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="var(--primary)" stop-opacity=".22"/><stop offset="1" stop-color="var(--primary)" stop-opacity="0"/>
       </linearGradient></defs>`;
     for (let k = 0; k <= 4; k++) {
       const v = (max * k) / 4, yy = y(v);
-      s += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}"/>`;
-      s += `<text class="axis" x="${pad.l - 8}" y="${yy + 4}" text-anchor="end">${v >= 1e3 ? +(v / 1e3).toFixed(1) + "K" : int(v)}</text>`;
+      s += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}"/><text class="axis" x="${pad.l - 8}" y="${yy + 4}" text-anchor="end">${axisNum(v)}</text>`;
     }
-    for (let i = 0; i < days; i++) s += `<text class="axis" x="${x(i)}" y="${H - 6}" text-anchor="middle">Day ${i + 1}</text>`;
-    if (curve.length) {
-      s += `<path d="${line(curve)} L${x(curve.length - 1)} ${y(0)} L${x(0)} ${y(0)} Z" fill="url(#curveFill)"/>`;
+    cfg.ticks.forEach((t) => { s += `<text class="axis" x="${x(t.x)}" y="${H - 6}" text-anchor="middle">${t.label}</text>`; });
+    const pts = cfg.series.map((v, i) => (v == null ? null : [x(cfg.xs[i].x), y(v)])).filter(Boolean);
+    if (cfg.fill !== false && pts.length > 1) {
+      s += `<path d="M${pts[0][0]} ${y(0)} ${pts.map((p) => `L${p[0]} ${p[1]}`).join(" ")} L${pts[pts.length - 1][0]} ${y(0)} Z" fill="url(#fill-${el.id})"/>`;
     }
-    s += `<path class="typical" d="${line(typical)}"/>`;
-    if (curve.length) s += `<path class="actual" d="${line(curve)}"/>`;
-    curve.forEach((v, i) => { s += `<circle class="pt" cx="${x(i)}" cy="${y(v)}" r="3.5"/>`; });
-    // Invisible hover columns, one per day.
-    for (let i = 0; i < days; i++) {
-      s += `<rect class="hit" data-i="${i}" x="${x(i) - iw / (days - 1) / 2}" y="${pad.t}" width="${iw / (days - 1)}" height="${ih}"/>`;
-    }
-    s += "</svg>";
-    el.innerHTML = s;
-    el.querySelectorAll(".hit").forEach((r) => {
-      const i = +r.dataset.i;
-      bindTip(r, () => {
-        const a = curve[i], t = typical[i];
-        return `<b>Day ${i + 1}</b>` + (a != null
-          ? `This item: ${int(a)}<br>Typical: ${int(t)}<br>${times(a / t)} typical`
-          : `Typical: ${int(t)}<br><span class="muted">This item hasn't reached this day yet</span>`);
-      });
+    s += `<path class="typical" d="${path(cfg.bench)}"/>`;
+    if (pts.length) s += `<path class="actual" d="${path(cfg.series)}"/>`;
+    pts.forEach((p) => { s += `<circle class="pt" cx="${p[0]}" cy="${p[1]}" r="3.2"/>`; });
+    // Hover columns centred on each x.
+    cfg.xs.forEach((p, i) => {
+      const prev = i ? x(cfg.xs[i - 1].x) : x(0), next = i < cfg.xs.length - 1 ? x(cfg.xs[i + 1].x) : x(cfg.xMax);
+      const cx = x(p.x), left = (prev + cx) / 2, right = (cx + next) / 2;
+      s += `<rect class="hit" data-i="${i}" x="${i ? left : pad.l}" y="${pad.t}" width="${Math.max((i < cfg.xs.length - 1 ? right : W - pad.r) - (i ? left : pad.l), 1)}" height="${ih}"/>`;
+    });
+    el.innerHTML = s + "</svg>";
+    $$(".hit", el).forEach((r) => {
+      const i = +r.dataset.i, a = cfg.series[i], b = cfg.bench[i];
+      bindTip(r, () => `<b>${cfg.xs[i].tip}</b>` + (a != null
+        ? `${cfg.seriesName}: ${int(a)}<br>${cfg.benchName}: ${int(b)}<br>${times(a / b)} typical`
+        : `${cfg.benchName}: ${int(b)}<br><span class="muted">Not reached yet</span>`));
     });
   };
-  renderFocus();
 
-  /* ---------- Recent alerts ---------- */
-  const latest = D.alerts.slice().sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 3);
-  $("#alertList").innerHTML = latest.map((a) => `
-    <li class="alert-item">
+  // Chart config for an item: first-week cumulative favorites for new items, daily gains for older items.
+  const itemChart = (it, ariaPrefix = it.name) => {
+    if (!it.isNew) {
+      const gains = dailyGains(it), bench = D.categories[it.category].daily;
+      const xs = gains.map((_, i) => ({ x: i + 1, tip: i === 13 ? "Last 24 hours" : `${13 - i} days ago` }));
+      return {
+        title: "Favorites per day, last 14 days",
+        seriesName: "This item", benchName: `Typical established ${catName(it.category)}`,
+        cfg: {
+          xs, xMax: 14, series: gains, bench: xs.map(() => bench), fill: true,
+          ticks: [1, 4, 7, 10, 14].map((d) => ({ x: d, label: d === 14 ? "Today" : `−${14 - d}d` })),
+          seriesName: "This item", benchName: "Typical", ariaLabel: `${ariaPrefix} favorites per day`,
+        },
+        note: `Benchmark: about ${int(bench)} favorites a day for an established ${catName(it.category)} that is still gaining.`,
+      };
+    }
+    const short = it.hours < 24;
+    const xMax = short ? 24 : 168, step = short ? 3 : 24;
+    const xs = [];
+    for (let h = step; h <= xMax; h += step) xs.push(h);
+    if (!xs.includes(it.hours) && it.hours < xMax) xs.push(it.hours);
+    xs.sort((a, b) => a - b);
+    return {
+      title: short ? "Favorites in the first 24 hours" : "First-week favorites",
+      seriesName: "This item", benchName: "Typical",
+      cfg: {
+        xs: xs.map((h) => ({ x: h, tip: h === it.hours ? `Now (${age(h)})` : short ? `Hour ${h}` : `Day ${h / 24}` })),
+        xMax,
+        series: xs.map((h) => (h <= it.hours ? favAt(it, h) : null)),
+        bench: xs.map((h) => Math.round(typicalAt(it.category, h))),
+        ticks: short ? [0, 6, 12, 18, 24].map((h) => ({ x: h, label: `${h}h` })) : [1, 2, 3, 4, 5, 6, 7].map((d) => ({ x: d * 24, label: `Day ${d}` })),
+        seriesName: "This item", benchName: "Typical", ariaLabel: `${ariaPrefix} favorites since going on sale`,
+      },
+      note: `Benchmark: the typical (median) new ${catName(it.category)} at the same time on sale.`,
+    };
+  };
+
+  /* =====================================================================
+     Sidebar navigation
+     ===================================================================== */
+  const NAV_ICONS = {
+    overview: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
+    catalog: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+    trends: "M3 17l6-6 4 4 8-8M15 7h6v6",
+    creators: ICON.group,
+    alerts: ICON.bell,
+    signal: "M22 12h-4l-3 8-6-16-3 8H2",
+    category: "M12 3v9h9A9 9 0 1 1 12 3zM15 2.5A9 9 0 0 1 21.5 9H15z",
+    timing: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+    visual: "M20 11V5H4v14h7M4 15l4-4 3 3M16.5 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18.7 19.2 21 21.5",
+    planner: "M3 6h18v15H3zM3 10h18M8 3v5M16 3v5M9 15.5l2 2 4-4",
+    account: ICON.user,
+  };
+  const NAV = [
+    ["Workspace", [
+      ["overview", "Overview", "overview"],
+      ["catalog", "Catalog", "catalog"],
+      ["trends", "Market Trends", "trends"],
+      ["creators", "Creators", "creators"],
+      ["alerts", "Alerts", "alerts"],
+    ]],
+    ["Research", [
+      ["signal", "Signal Performance", "signal-performance"],
+      ["category", "Category Insights", "category-insights"],
+      ["timing", "Launch Timing", "launch-timing"],
+      ["visual", "Visual Search", "visual-search"],
+    ]],
+    ["Tools", [["planner", "Launch Planner", "launch-planner"]]],
+    ["Account", [["account", "Account", "account"]]],
+  ];
+  const NAV_LABEL = Object.fromEntries(NAV.flatMap(([, list]) => list.map(([, label, page]) => [page, label])));
+  const renderNav = (page) => {
+    const unread = unreadCount();
+    $("#nav").innerHTML = NAV.map(([group, list]) => {
+      const id = "nav-" + group.toLowerCase();
+      return `<div class="nav-group" role="group" aria-labelledby="${id}">
+        <div class="nav-group-label" id="${id}"><span class="nav-text">${group}</span></div>
+        <ul class="nav-list">${list.map(([icon, label, key]) => `
+          <li><a class="nav-item${key === page ? " selected" : ""}" href="#/${key}"${key === page ? ' aria-current="page"' : ""} title="${label}">
+            <span class="nav-icon">${stroke(NAV_ICONS[icon], 1.8)}${key === "alerts" && unread ? '<span class="nav-dot" aria-hidden="true"></span>' : ""}</span>
+            <span class="nav-text">${label}</span>
+            ${key === "alerts" && unread ? `<span class="nav-badge" aria-label="${unread} unread">${unread}</span>` : ""}
+          </a></li>`).join("")}
+        </ul>
+      </div>`;
+    }).join("");
+  };
+
+  /* =====================================================================
+     Item panel (modal)
+     ===================================================================== */
+  const modal = $("#itemModal");
+  let lastFocus = null, modalItem = null;
+  const openItem = (id) => {
+    const it = itemById.get(+id);
+    if (!it) return;
+    modalItem = it;
+    lastFocus = document.activeElement;
+    modal.hidden = false; // show first so the chart can measure its real width
+    renderModal();
+    document.body.classList.add("modal-open");
+    requestAnimationFrame(() => { modal.classList.add("open"); $(".modal-close", modal).focus(); });
+  };
+  const closeItem = () => {
+    modal.classList.remove("open");
+    document.body.classList.remove("modal-open");
+    setTimeout(() => { modal.hidden = true; }, 150);
+    hideTip();
+    modalItem = null;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  };
+  const renderModal = () => {
+    const it = modalItem, c = creatorOf(it), cat = D.categories[it.category];
+    const following = has(S.followedItems, it.id);
+    const ch = itemChart(it);
+    const creatorTag = !c ? "" : has(S.ownedCreators, creatorKey(c)) ? '<span class="chip small mine">Yours</span>'
+      : has(S.followedCreators, creatorKey(c)) ? '<span class="chip small">Following creator</span>' : "";
+    $(".modal-body", modal).innerHTML = `
+      <div class="modal-head">
+        ${itemIcon(it, "gicon lg")}
+        <div class="game-meta">
+          <h2 class="modal-title" id="itemModalTitle">${esc(it.name)}</h2>
+          <span class="muted small">by ${esc(it.creator)} ${creatorTag} · ${it.category} · on sale ${age(it.hours)}${it.isNew ? "" : ""}</span>
+        </div>
+      </div>
+      <div class="focus-stats">
+        <div><span class="stat-label">Favorites</span><span class="stat-value">${int(it.favorites)}</span></div>
+        <div><span class="stat-label">Last 24h</span><span class="stat-value">+${int(it.gain24)}</span></div>
+        ${it.isNew
+          ? `<div><span class="stat-label">Start index</span><span class="stat-value accent">${times(it.index)}</span><span class="stat-note muted">Typical now ${int(it.typical)}</span></div>`
+          : `<div><span class="stat-label">vs. typical day</span><span class="stat-value accent">${times(it.gain24 / cat.daily)}</span><span class="stat-note muted">Typical ${int(cat.daily)}/day</span></div>`}
+        <div><span class="stat-label">Price</span><span class="stat-value">${it.price} R$</span><span class="stat-note muted">Category median ${cat.price} R$</span></div>
+      </div>
+      <div class="subhead"><span>${ch.title}</span><span class="legend"><i class="lg-line"></i>This item <i class="lg-dash"></i>Typical</span></div>
+      <div class="curve" id="modalCurve"></div>
+      <p class="caption muted chart-note">${ch.note}</p>
+      <div class="modal-actions">
+        <button class="btn ${following ? "btn-outlined" : "btn-contained"}" type="button" data-follow-item="${it.id}" aria-pressed="${following}">
+          <span class="btn-icon">${stroke(following ? ICON.check : ICON.bell)}</span>${following ? "Following item" : "Follow item"}
+        </button>
+        ${c && !has(S.ownedCreators, creatorKey(c)) ? `<button class="btn btn-outlined" type="button" data-follow-creator="${creatorKey(c)}">${has(S.followedCreators, creatorKey(c)) ? "Unfollow creator" : "Follow creator"}</button>` : ""}
+      </div>`;
+    renderChart($("#modalCurve"), ch.cfg);
+  };
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal || e.target.closest(".modal-close")) closeItem();
+    const fi = e.target.closest("[data-follow-item]");
+    if (fi) {
+      const id = +fi.dataset.followItem, on = !has(S.followedItems, id);
+      toggle(S.followedItems, id, on);
+      toast(on ? `Following ${itemById.get(id).name}. We'll alert you when it changes.` : `Unfollowed ${itemById.get(id).name}`);
+      renderModal(); refresh();
+    }
+    const fc = e.target.closest("[data-follow-creator]");
+    if (fc) {
+      const key = fc.dataset.followCreator, c = D.creators.find((x) => creatorKey(x) === key), on = !has(S.followedCreators, key);
+      toggle(S.followedCreators, key, on);
+      toast(on ? `Following ${c.name}` : `Unfollowed ${c.name}`);
+      renderModal(); refresh();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.hidden) { e.stopPropagation(); closeItem(); }
+    if (e.key === "Tab" && !modal.hidden) { // keep focus inside the dialog
+      const f = $$("button, a[href], select, input", modal).filter((x) => !x.disabled);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+  }, true);
+  // Any [data-item] anywhere opens the item panel.
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-item]");
+    if (!el || modal.contains(el)) return;
+    e.preventDefault();
+    openItem(el.dataset.item);
+  });
+
+  /* =====================================================================
+     Views
+     ===================================================================== */
+  const views = {};
+  let current = { page: "overview", tab: null, params: {} };
+
+  /* ---------------- Overview ---------------- */
+  views.overview = () => {
+    const m = D.market, change = (o) => (o.cur - o.prev) / o.prev;
+    const start = new Date(D.now.getTime() - 6 * 86400000);
+    const kpis = [
+      ["New UGC items this week", int(m.releases.cur), change(m.releases), pct(Math.abs(change(m.releases)))],
+      ["Favorites on new items", compact(m.favorites.cur), change(m.favorites), pct(Math.abs(change(m.favorites)))],
+      ["Estimated sales of new items", compact(m.sales.cur), change(m.sales), pct(Math.abs(change(m.sales)))],
+      ["New items beating typical", pct(m.beatShare.cur), m.beatShare.cur - m.beatShare.prev, ((m.beatShare.cur - m.beatShare.prev) * 100).toFixed(1) + " pts", "Share of new items with a start index above 1"],
+    ];
+    const top8 = byIndex.slice(0, 8), maxIndex = top8[0].index, focus = top8[0];
+    const cat = D.categories[focus.category], conv = focus.sales / focus.favorites;
+    const theme = themes.find((t) => t.itemIds.includes(focus.id));
+    const steps = [];
+    const curve = [1, 2, 3, 4, 5, 6].map((d) => favAt(focus, d * 24)).filter((_, i) => (i + 1) * 24 <= focus.hours);
+    const gains = curve.map((v, i) => v - (curve[i - 1] || 0));
+    const last = gains[gains.length - 1], prev = gains[gains.length - 2];
+    if (focus.index >= 5) steps.push(`<b>Far ahead of its category.</b> It has ${times(focus.index)} the favorites of a typical new ${catName(focus.category)}. Follow it and check favorites and sales daily.`);
+    if (conv >= D.typicalConversion * 1.3) steps.push(`<b>Favorites are turning into sales.</b> An estimated ${pct(conv)} of favorites became purchases, vs. about ${pct(D.typicalConversion, 0)} for a typical new item, so the ${focus.price} R$ price isn't putting buyers off.`);
+    else if (conv <= D.typicalConversion * 0.7) steps.push(`<b>Lots of favorites, few sales.</b> Only ${pct(conv)} of favorites became purchases (typical: about ${pct(D.typicalConversion, 0)}). At ${focus.price} R$ vs. a ${cat.price} R$ category median, the price may be holding buyers back.`);
+    if (last != null && prev != null) {
+      const topic = theme ? `the "${theme.name}" theme` : "this theme";
+      steps.push(last >= prev
+        ? `<b>Growth is still speeding up.</b> It gained ${int(last)} favorites in the latest day, up from ${int(prev)} the day before. If you want to make something for ${topic}, move early.`
+        : `<b>Growth is slowing.</b> It gained ${int(last)} favorites in the latest day, down from ${int(prev)} the day before. Watch whether the creator releases new colors or a bundle to keep it going.`);
+    }
+    if (focus.price > cat.price * 1.2) steps.push(`<b>Priced above its category.</b> At ${focus.price} R$ it costs ${pct(focus.price / cat.price - 1, 0)} more than the ${cat.price} R$ median for new items in ${focus.category}, and still leads on favorites, so the design itself is the draw.`);
+    const following = has(S.followedItems, focus.id);
+    const alerts = visibleAlerts().slice(0, 3);
+    const pulse = themesByGrowth.slice(0, 4);
+    return `
+      ${pageHead("Overview", "See how this week's new Roblox UGC items are performing.")}
+      <p class="caption muted range-note">UGC items put on sale in the last 7 days (${md(start)} – ${md(D.now)}) · sample data</p>
+      <section class="kpis" aria-label="Key numbers">
+        ${kpis.map(([label, value, delta, deltaText, hint]) => `<div class="card kpi">
+          <div class="kpi-label">${label}</div><div class="kpi-value">${value}</div>
+          <div class="kpi-foot"><span class="delta ${delta >= 0 ? "up" : "down"}">${tri(delta >= 0)} ${deltaText}</span><span class="muted">vs last week</span></div>
+          ${hint ? `<div class="kpi-hint muted">${hint}</div>` : ""}</div>`).join("")}
+      </section>
+      <div class="dash-grid">
+        <section class="card" aria-labelledby="best-starts-title">
+          <div class="card-head">
+            <div><h2 class="card-title" id="best-starts-title">Strongest starts</h2>
+              <p class="card-sub">Start index = favorites ÷ the typical (median) new item in the same category, same time on sale</p></div>
+            <a class="link" href="#/catalog/launches">All launches</a>
+          </div>
+          <div class="table-wrap"><table class="table dash-table" aria-label="Top 8 strongest starts">
+            <thead><tr><th class="col-rank" scope="col">#</th><th scope="col">Item</th><th scope="col" class="right hide-sm">Price</th>
+              <th scope="col" class="right hide-xs">On sale</th><th scope="col" class="right">Favorites</th><th scope="col" class="right hide-sm">Typical</th>
+              <th scope="col" class="col-index">Start index</th></tr></thead>
+            <tbody>${top8.map((g, i) => `<tr data-id="${g.id}">
+              <td class="col-rank">${i + 1}</td><th scope="row">${itemCell(g)}</th>
+              <td class="num hide-sm">${g.price} R$</td><td class="num hide-xs">${age(g.hours)}</td>
+              <td class="num">${int(g.favorites)}</td><td class="num muted hide-sm">${int(g.typical)}</td>
+              <td class="col-index"><div class="index-cell"><span class="index-bar"><span style="width:${(g.index / maxIndex) * 100}%"></span></span><b class="index-val">${times(g.index)}</b></div></td>
+            </tr>`).join("")}</tbody>
+          </table></div>
+        </section>
+
+        <section class="card focus" aria-labelledby="focus-title">
+          <div class="card-head">
+            <div><h2 class="card-title" id="focus-title">Spotlight</h2><p class="card-sub">#1 by start index</p></div>
+            <button class="btn ${following ? "btn-outlined" : "btn-contained"}" id="followBtn" type="button" aria-pressed="${following}">
+              <span class="btn-icon">${stroke(following ? ICON.check : ICON.bell)}</span>${following ? "Following" : "Follow"}
+            </button>
+          </div>
+          <div class="focus-game">
+            ${itemIcon(focus, "gicon lg")}
+            <div class="game-meta"><a class="focus-name" href="#" data-item="${focus.id}">${esc(focus.name)}</a>
+              <span class="muted small">by ${esc(focus.creator)} · ${focus.category} · on sale ${Math.round(focus.hours / 24)} days</span></div>
+          </div>
+          <div class="focus-stats">
+            <div><span class="stat-label">Favorites</span><span class="stat-value">${int(focus.favorites)}</span></div>
+            <div><span class="stat-label">Start index</span><span class="stat-value accent">${times(focus.index)}</span></div>
+            <div><span class="stat-label">Est. sales</span><span class="stat-value">${int(focus.sales)}</span></div>
+            <div><span class="stat-label">Price</span><span class="stat-value">${focus.price} R$</span><span class="stat-note muted">Category median ${cat.price} R$</span></div>
+          </div>
+          <div class="subhead"><span>First-week favorites</span><span class="legend"><i class="lg-line"></i>This item <i class="lg-dash"></i>Typical</span></div>
+          <div class="curve" id="curve"></div>
+          <div class="subhead"><span>Suggested next steps</span></div>
+          <ul class="next-steps">${steps.slice(0, 3).map((s) => `<li><span class="ns-icon">${stroke(ICON.bulb)}</span><span>${s}</span></li>`).join("")}</ul>
+        </section>
+
+        <section class="card" aria-labelledby="alerts-title">
+          <div class="card-head"><div><h2 class="card-title" id="alerts-title">Recent alerts</h2><p class="card-sub">Your 3 latest alerts</p></div>
+            <a class="link" href="#/alerts">View all</a></div>
+          ${alerts.length ? `<ul class="alert-list">${alerts.map(alertRowCompact).join("")}</ul>` : empty("No alerts yet. Follow creators or items to get alerts.")}
+        </section>
+
+        <section class="card" aria-labelledby="pulse-title">
+          <div class="card-head"><div><h2 class="card-title" id="pulse-title">Market pulse</h2>
+            <p class="card-sub">The 4 hottest UGC themes of the last 3 days, by growth in new-item favorites</p></div>
+            <a class="link" href="#/trends/radar">Live radar</a></div>
+          <ul class="pulse-list">${pulse.map((t, i) => pulseRow(t, i)).join("")}</ul>
+        </section>
+      </div>`;
+  };
+  const alertRowCompact = (a) => `
+    <li class="alert-item${isRead(a) ? "" : " unread"}">
       <span class="alert-icon ${a.type}">${stroke(ICON[a.type])}</span>
       <div class="alert-body">
-        <div class="alert-text">${esc(a.text)}</div>
-        <div class="muted small">${ago(a.at)}</div>
+        <a class="alert-text" href="#" data-item="${a.itemId}" data-alert="${a.id}">${esc(a.text)}</a>
+        <div class="muted small">${alertSource(a) === "mine" ? "My items" : "Following"} · ${ago(a.at)}</div>
       </div>
-    </li>`).join("");
-
-  /* ---------- Market pulse ---------- */
-  const themes = D.themes
-    .map((t) => ({ ...t, growth: (t.daily[2] - t.daily[0]) / t.daily[0], total: t.daily.reduce((s, v) => s + v, 0) }))
-    .sort((a, b) => b.growth - a.growth)
-    .slice(0, 4);
-  $("#pulseList").innerHTML = themes.map((t, i) => {
+    </li>`;
+  const pulseRow = (t, i) => {
     const max = Math.max(...t.daily);
-    const leader = byId.get(t.leaderId);
     return `<li class="pulse-item">
       <span class="pulse-rank">${i + 1}</span>
       <div class="pulse-main">
-        <div class="pulse-top"><span class="pulse-name">${t.name}</span><span class="delta up">${tri(true)} ${pct(t.growth, 0)}</span></div>
-        <div class="muted small">${t.releases} new items · +${compact(t.total)} favorites in 3 days</div>
-        <div class="muted small">Leader: ${esc(leader ? leader.name : "—")}</div>
+        <div class="pulse-top"><a class="pulse-name" href="#/trends/radar?theme=${t.slug}">${esc(t.name)}</a><span class="delta up">${tri(true)} ${pct(t.growth, 0)}</span></div>
+        <div class="muted small">${int(t.releases)} new items · +${compact(t.total)} favorites in 3 days</div>
+        <div class="muted small">Leader: ${t.leader ? esc(t.leader.name) : "—"}</div>
       </div>
-      <div class="pulse-bars" data-i="${i}" aria-label="New favorites per day, last 3 days">
+      <div class="pulse-bars" data-pulse="${t.slug}" aria-label="New favorites per day, last 3 days">
         ${t.daily.map((v) => `<span style="height:${Math.max(12, (v / max) * 100)}%"></span>`).join("")}
       </div>
     </li>`;
-  }).join("");
-  $$(".pulse-bars").forEach((el) => {
-    const t = themes[+el.dataset.i];
-    const labels = ["2 days ago", "Yesterday", "Today"];
-    bindTip(el, `<b>${t.name}</b>${t.daily.map((v, k) => `${labels[k]} +${int(v)}`).join("<br>")}`);
+  };
+  const bindPulseTips = () => $$("[data-pulse]").forEach((el) => {
+    const t = themes.find((x) => x.slug === el.dataset.pulse);
+    bindTip(el, `<b>${esc(t.name)}</b>${t.daily.map((v, k) => `${["2 days ago", "Yesterday", "Today"][k]} +${int(v)}`).join("<br>")}`);
+  });
+  views.overview.after = () => {
+    const focus = byIndex[0];
+    renderChart($("#curve"), itemChart(focus, focus.name).cfg);
+    $$(".dash-table tbody tr").forEach((tr) => {
+      const g = itemById.get(+tr.dataset.id);
+      bindTip($(".index-cell", tr), `<b>${esc(g.name)}</b>${int(g.favorites)} favorites ÷ ${int(g.typical)} for a typical new ${catName(g.category)} after ${age(g.hours)}<br>= start index ${times(g.index)}`);
+    });
+    $("#followBtn").addEventListener("click", () => {
+      const on = !has(S.followedItems, focus.id);
+      toggle(S.followedItems, focus.id, on);
+      toast(on ? `Following ${focus.name}. We'll alert you when it changes.` : `Unfollowed ${focus.name}`);
+      refresh();
+    });
+    bindPulseTips();
+  };
+
+  /* ---------------- Catalog ---------------- */
+  const catalogTabs = (active) => tabs([["#/catalog/launches", "New Launches", "launches"], ["#/catalog/gainers", "24h Gainers", "gainers"]], active);
+  const CF = { category: "all", scope: "all", window: 24, gCategory: "all", gScope: "all" };
+  views.catalog = (tab) => {
+    if (tab !== "gainers") tab = "launches";
+    const owned = S.ownedCreators.get(), followed = S.followedCreators.get();
+    const scopeOk = (it, scope) => {
+      const c = creatorOf(it); if (scope === "all") return true; if (!c) return false;
+      return (scope === "mine" ? owned : followed).includes(creatorKey(c));
+    };
+    const scopeOptions = [["all", "All creators"], ["mine", "My creators"], ["following", "Following"]];
+    if (tab === "launches") {
+      const w = CF.window;
+      const rows = newItems.filter((it) => (CF.category === "all" || it.category === CF.category) && scopeOk(it, CF.scope))
+        .sort((a, b) => (b.windows[w] ? b.windows[w].index : -1) - (a.windows[w] ? a.windows[w].index : -1) || b.index - a.index);
+      const cell = (it, win) => {
+        const x = it.windows[win];
+        if (!x) return `<td class="num muted win${win === w ? " on" : ""}" data-tip="Not ${win} hours on sale yet">—</td>`;
+        return `<td class="num win${win === w ? " on" : ""}" data-win="${it.id}:${win}">${int(x.favorites)}<br>${indexChip(x.index)}</td>`;
+      };
+      const emptyMsg = CF.scope === "mine" && !owned.length
+        ? `You haven't verified any creators yet. <a class="link" href="#/creators/verify">Verify a user or group</a> to see your launches here.`
+        : CF.scope === "following" && !followed.length
+          ? `You aren't following any creators yet. <a class="link" href="#/creators/tracking">Follow a creator</a>.`
+          : "No launches match these filters.";
+      return `
+        ${pageHead("Catalog", "Browse new UGC items and the biggest favorite gainers. Click an item to see its favorites curve and category benchmark.")}
+        ${catalogTabs("launches")}
+        <div class="toolbar">
+          ${select("category", categoryOptions, CF.category, "Category")}
+          ${segmented("scope", scopeOptions, CF.scope)}
+          <div class="toolbar-right"><span class="muted small">Compare at</span>${segmented("window", [[6, "6h"], [12, "12h"], [24, "24h"]], w)}</div>
+        </div>
+        <section class="card flush">
+          <div class="card-head pad"><div><h2 class="card-title">New Launches</h2>
+            <p class="card-sub">Items put on sale in the last 7 days · favorites at 6, 12 and 24 hours on sale, with the multiple of a typical new item at the same point · sorted by the ${w}h multiple</p></div>
+            <span class="chip">${rows.length} item${rows.length === 1 ? "" : "s"}</span></div>
+          ${rows.length ? `<div class="table-wrap"><table class="table dash-table launches" aria-label="New launches">
+            <thead><tr><th scope="col">Item</th><th scope="col" class="right hide-sm">Price</th><th scope="col" class="right hide-xs">On sale</th>
+              <th scope="col" class="right win${w === 6 ? " on" : ""}">6h</th><th scope="col" class="right win${w === 12 ? " on" : ""}">12h</th><th scope="col" class="right win${w === 24 ? " on" : ""}">24h</th>
+              <th scope="col" class="right hide-sm">Now</th></tr></thead>
+            <tbody>${rows.map((it) => `<tr>
+              <th scope="row">${itemCell(it, `${esc(it.creator)} · ${it.category}${isOwnedItem(it) ? ' · <span class="mine-tag">Yours</span>' : ""}`)}</th>
+              <td class="num hide-sm">${it.price} R$</td><td class="num hide-xs">${age(it.hours)}</td>
+              ${cell(it, 6)}${cell(it, 12)}${cell(it, 24)}
+              <td class="num hide-sm">${int(it.favorites)}<br>${indexChip(it.index)}</td>
+            </tr>`).join("")}</tbody></table></div>` : empty(emptyMsg)}
+        </section>`;
+    }
+    const rows = items.filter((it) => (CF.gCategory === "all" || it.category === CF.gCategory) && scopeOk(it, CF.gScope))
+      .sort((a, b) => b.gain24 - a.gain24).slice(0, 15);
+    const maxGain = rows.length ? rows[0].gain24 : 1;
+    return `
+      ${pageHead("Catalog", "Browse new UGC items and the biggest favorite gainers. Click an item to see its favorites curve and category benchmark.")}
+      ${catalogTabs("gainers")}
+      <div class="toolbar">
+        ${select("gCategory", categoryOptions, CF.gCategory, "Category")}
+        ${segmented("gScope", scopeOptions, CF.gScope)}
+      </div>
+      <section class="card flush">
+        <div class="card-head pad"><div><h2 class="card-title">24h Gainers</h2>
+          <p class="card-sub">Items with the most new favorites in the last 24 hours, new and old</p></div>
+          <span class="chip">Top ${rows.length}</span></div>
+        ${rows.length ? `<div class="table-wrap"><table class="table dash-table" aria-label="24 hour gainers">
+          <thead><tr><th class="col-rank" scope="col">#</th><th scope="col">Item</th><th scope="col" class="right hide-xs">On sale</th>
+            <th scope="col" class="col-index">New favorites, 24h</th><th scope="col" class="right hide-sm">Total</th><th scope="col" class="right">Growth</th><th scope="col" class="right hide-sm">Price</th></tr></thead>
+          <tbody>${rows.map((it, i) => {
+            const before = it.favorites - it.gain24;
+            return `<tr>
+              <td class="col-rank">${i + 1}</td>
+              <th scope="row">${itemCell(it, `${esc(it.creator)} · ${it.category}${it.isNew ? ' · <span class="new-tag">New</span>' : ""}`)}</th>
+              <td class="num hide-xs">${age(it.hours)}</td>
+              <td class="col-index"><div class="index-cell"><span class="index-bar"><span style="width:${(it.gain24 / maxGain) * 100}%"></span></span><b class="index-val wide">+${int(it.gain24)}</b></div></td>
+              <td class="num hide-sm">${compact(it.favorites)}</td>
+              <td class="num">${before > 0 ? signedPct(it.gain24 / before, it.gain24 / before < 0.1 ? 1 : 0) : '<span class="muted">New</span>'}</td>
+              <td class="num hide-sm">${it.price} R$</td>
+            </tr>`;
+          }).join("")}</tbody></table></div>` : empty("No items match these filters.")}
+      </section>`;
+  };
+  views.catalog.after = () => {
+    bindControls({ category: (v) => { CF.category = v; }, scope: (v) => { CF.scope = v; }, window: (v) => { CF.window = +v; },
+      gCategory: (v) => { CF.gCategory = v; }, gScope: (v) => { CF.gScope = v; } });
+    $$("[data-tip]").forEach((el) => bindTip(el, esc(el.dataset.tip)));
+    $$("[data-win]").forEach((el) => {
+      const [id, w] = el.dataset.win.split(":").map(Number), it = itemById.get(id), x = it.windows[w];
+      bindTip(el, `<b>${esc(it.name)} at ${w}h</b>${int(x.favorites)} favorites<br>Typical new ${catName(it.category)}: ${int(x.typical)}<br>= ${times(x.index)} typical`);
+    });
+  };
+  // Wire up [data-select] and [data-seg] controls; each handler updates state, then the view re-renders.
+  const bindControls = (handlers) => {
+    $$("[data-select]").forEach((s) => s.addEventListener("change", () => { handlers[s.dataset.select]?.(s.value); refresh(); }));
+    $$("[data-seg]").forEach((g) => g.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-value]");
+      if (!b) return;
+      handlers[g.dataset.seg]?.(b.dataset.value);
+      refresh();
+    }));
+  };
+
+  /* ---------------- Market Trends ---------------- */
+  const trendTabs = (active) => tabs([["#/trends/radar", "Live Radar", "radar"], ["#/trends/weekly", "Weekly Trends", "weekly"]], active);
+  const TF = { onlyOutpacing: true };
+  views.trends = (tab, params) => {
+    if (tab !== "weekly") tab = "radar";
+    const head = pageHead("Market Trends", "Spot UGC themes that are taking off and see which items are driving them.");
+    if (tab === "radar") {
+      const selected = themes.find((t) => t.slug === params.theme) || themesByGrowth[0];
+      const avgPerItem = themes.reduce((s, t) => s + t.total, 0) / themes.reduce((s, t) => s + t.releases, 0);
+      const list = themesByGrowth.slice(0, 8);
+      const tItems = selected.items.slice().sort((a, b) => b.gain24 - a.gain24);
+      return `${head}${trendTabs("radar")}
+        <p class="caption muted section-note">New-item favorites over the last 3 days. A theme stands out when favorites are growing fast and each new item draws more favorites than average (${int(avgPerItem)} per item).</p>
+        <div class="radar-grid">
+          ${list.map((t, i) => {
+            const max = Math.max(...t.daily), hot = t.growth >= 0.3 && t.perItem >= avgPerItem;
+            return `<a class="card theme-card${t === selected ? " selected" : ""}" href="#/trends/radar?theme=${t.slug}" aria-current="${t === selected}">
+              <div class="theme-top"><span class="pulse-rank">${i + 1}</span><span class="theme-name">${esc(t.name)}</span>${hot ? '<span class="chip small hot">Standout</span>' : ""}</div>
+              <div class="theme-growth"><span class="delta ${t.growth >= 0 ? "up" : "down"}">${tri(t.growth >= 0)} ${pct(Math.abs(t.growth), 0)}</span><span class="muted small">favorites, 3 days</span></div>
+              <div class="theme-bars">${t.daily.map((v) => `<span style="height:${Math.max(10, (v / max) * 100)}%"></span>`).join("")}</div>
+              <div class="theme-stats muted small"><span>${int(t.releases)} new items</span><span>${int(t.perItem)} fav./item</span></div>
+            </a>`;
+          }).join("")}
+        </div>
+        <section class="card flush" id="themeDetail" aria-labelledby="theme-title">
+          <div class="card-head pad"><div><h2 class="card-title" id="theme-title">${esc(selected.name)}</h2>
+            <p class="card-sub">${int(selected.releases)} new items in 3 days · +${compact(selected.total)} favorites · ${int(selected.perItem)} favorites per new item · growth ${signedPct(selected.growth)}</p></div>
+            <span class="chip">${tItems.length} tracked item${tItems.length === 1 ? "" : "s"}</span></div>
+          <div class="table-wrap"><table class="table dash-table" aria-label="Items in ${esc(selected.name)}">
+            <thead><tr><th scope="col">Item</th><th scope="col" class="right hide-xs">On sale</th><th scope="col" class="right">Last 24h</th><th scope="col" class="right hide-sm">Favorites</th><th scope="col" class="right">Start index</th></tr></thead>
+            <tbody>${tItems.map((it) => `<tr><th scope="row">${itemCell(it, `${esc(it.creator)} · ${it.category}${it.isNew ? ' · <span class="new-tag">New</span>' : ""}`)}</th>
+              <td class="num hide-xs">${age(it.hours)}</td><td class="num">+${int(it.gain24)}</td><td class="num hide-sm">${compact(it.favorites)}</td>
+              <td class="num">${it.isNew ? indexChip(it.index) : '<span class="muted">—</span>'}</td></tr>`).join("")}</tbody>
+          </table></div>
+        </section>`;
+    }
+    const rows = themes.slice().sort((a, b) => b.gap - a.gap).filter((t) => !TF.onlyOutpacing || t.gap > 0);
+    const maxAbs = Math.max(...themes.map((t) => Math.max(Math.abs(t.relGrowth), Math.abs(t.favGrowth))));
+    const bar = (v, cls) => `<span class="gbar ${cls}${v < 0 ? " neg" : ""}" style="width:${(Math.abs(v) / maxAbs) * 36}%"></span>`;
+    return `${head}${trendTabs("weekly")}
+      <div class="toolbar">
+        <label class="check"><input type="checkbox" id="onlyOutpacing"${TF.onlyOutpacing ? " checked" : ""}/> Only themes where favorites grew faster than new listings</label>
+      </div>
+      <section class="card flush">
+        <div class="card-head pad"><div><h2 class="card-title">Weekly Trends</h2>
+          <p class="card-sub">Last 7 days vs. the 7 days before. When favorites grow faster than new listings, demand is outpacing supply.</p></div>
+          <span class="legend"><i class="sw fav"></i>Favorites <i class="sw rel"></i>New listings</span></div>
+        ${rows.length ? `<div class="table-wrap"><table class="table dash-table weekly" aria-label="Weekly theme trends">
+          <thead><tr><th scope="col">Theme</th><th scope="col" class="right hide-sm">New listings</th><th scope="col" class="right hide-sm">Favorites</th>
+            <th scope="col" class="growth-col">Growth vs. last week</th><th scope="col" class="right">Gap</th></tr></thead>
+          <tbody>${rows.map((t) => `<tr>
+            <th scope="row"><a class="theme-link" href="#/trends/radar?theme=${t.slug}">${esc(t.name)}</a>
+              <div class="muted small">${t.gap > 0 ? "Demand outpacing supply" : "Supply outpacing demand"}</div></th>
+            <td class="num hide-sm">${int(t.week.releases[1])}<br><span class="muted small">${signedPct(t.relGrowth)}</span></td>
+            <td class="num hide-sm">${compact(t.week.favorites[1])}<br><span class="muted small">${signedPct(t.favGrowth)}</span></td>
+            <td class="growth-col"><div class="gbars">
+              <div class="gline"><span class="gzero"></span>${bar(t.favGrowth, "fav")}<span class="glabel">${signedPct(t.favGrowth)}</span></div>
+              <div class="gline"><span class="gzero"></span>${bar(t.relGrowth, "rel")}<span class="glabel">${signedPct(t.relGrowth)}</span></div>
+            </div></td>
+            <td class="num"><b class="${t.gap > 0 ? "pos" : "neg"}">${t.gap > 0 ? "+" : "−"}${Math.abs(t.gap * 100).toFixed(0)} pts</b></td>
+          </tr>`).join("")}</tbody></table></div>` : empty("No themes match this filter.")}
+      </section>`;
+  };
+  views.trends.after = (tab, params) => {
+    const cb = $("#onlyOutpacing");
+    if (cb) cb.addEventListener("change", () => { TF.onlyOutpacing = cb.checked; refresh(); });
+    if (params.theme && $("#themeDetail") && current.scrollToTheme) {
+      current.scrollToTheme = false;
+      $("#themeDetail").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  /* ---------------- Creators ---------------- */
+  const creatorTabs = (active) => tabs([["#/creators/tracking", "Creator Tracking", "tracking"], ["#/creators/verify", "Verify Ownership", "verify"]], active);
+  const CR = { expanded: null, followError: "", followType: "user", verifyType: "group", verifyError: "", checking: null };
+  // Accepts a numeric ID or a Roblox profile/group URL. Returns { type, id } or { error }.
+  const parseCreatorInput = (raw, fallbackType) => {
+    const v = raw.trim();
+    if (!v) return { error: "Enter a Roblox user or group ID." };
+    const url = v.match(/roblox\.com\/(users|groups|communities)\/(\d+)/i);
+    if (url) return { type: url[1].toLowerCase() === "users" ? "user" : "group", id: +url[2] };
+    if (!/^\d{1,12}$/.test(v)) return { error: "IDs are numbers only, e.g. 1849230561. You can also paste a profile or group link." };
+    return { type: fallbackType, id: +v };
+  };
+  const findCreator = (type, id) => D.creators.find((c) => c.type === type && c.robloxId === id);
+  const creatorStats = (c) => {
+    const its = newItems.filter((i) => i.creator === c.name).sort((a, b) => b.hours - a.hours === 0 ? 0 : a.hours - b.hours);
+    return { items: its, favorites: its.reduce((s, i) => s + i.favorites, 0), best: its.slice().sort((a, b) => b.index - a.index)[0] };
+  };
+  const typeChip = (c) => `<span class="chip small">${c.type === "user" ? "User" : "Group"} · ${c.robloxId}</span>`;
+  views.creators = (tab) => {
+    if (tab !== "verify") tab = "tracking";
+    const head = pageHead("Creators", "Follow Roblox creators to see their new items, and verify the users or groups you manage to get alerts about your own launches.");
+    const demo = `<p class="demo-note">${stroke(ICON.bulb)}<span>Prototype: creator lookups use a built-in sample directory instead of Roblox's API.${tab === "verify" ? " Verification is simulated." : ""}</span></p>`;
+    if (tab === "tracking") {
+      const followed = D.creators.filter((c) => has(S.followedCreators, creatorKey(c)));
+      const suggestions = D.creators.filter((c) => !has(S.followedCreators, creatorKey(c)) && !has(S.ownedCreators, creatorKey(c)))
+        .map((c) => ({ c, s: creatorStats(c) })).filter((x) => x.s.items.length).sort((a, b) => b.s.favorites - a.s.favorites).slice(0, 4);
+      return `${head}${creatorTabs("tracking")}${demo}
+        <section class="card" aria-labelledby="follow-title">
+          <h2 class="card-title" id="follow-title">Follow a creator</h2>
+          <p class="card-sub">Use a public Roblox user ID or group ID, or paste a profile or group link.</p>
+          <form class="id-form" id="followForm" novalidate>
+            ${segmented("followType", [["user", "User"], ["group", "Group"]], CR.followType)}
+            <input class="input" id="followId" inputmode="numeric" autocomplete="off" placeholder="${CR.followType === "user" ? "User ID, e.g. 1122334455" : "Group ID, e.g. 77001234"}" aria-label="Roblox ${CR.followType} ID" />
+            <button class="btn btn-contained" type="submit">Follow</button>
+          </form>
+          <p class="form-error" role="alert">${CR.followError}</p>
+        </section>
+        <section class="card flush" aria-labelledby="followed-title">
+          <div class="card-head pad"><div><h2 class="card-title" id="followed-title">Following</h2><p class="card-sub">New items from creators you follow, last 7 days</p></div>
+            <span class="chip">${followed.length}</span></div>
+          ${followed.length ? `<ul class="creator-list">${followed.map((c) => creatorRow(c, "follow")).join("")}</ul>` : empty("You aren't following anyone yet.")}
+        </section>
+        ${suggestions.length ? `<section class="card" aria-labelledby="sugg-title">
+          <h2 class="card-title" id="sugg-title">Creators with strong launches this week</h2>
+          <ul class="sugg-list">${suggestions.map(({ c, s }) => `<li>${avatar(c)}<div class="sugg-main"><b>${esc(c.name)}</b>
+            <span class="muted small">${s.items.length} new item${s.items.length === 1 ? "" : "s"} · ${compact(s.favorites)} favorites${s.best ? ` · best ${times(s.best.index)}` : ""}</span></div>
+            <button class="btn btn-outlined small" type="button" data-follow-key="${creatorKey(c)}">Follow</button></li>`).join("")}</ul>
+        </section>` : ""}`;
+    }
+    const owned = D.creators.filter((c) => has(S.ownedCreators, creatorKey(c)));
+    const pending = Object.entries(S.pending.get()).map(([key, code]) => ({ c: D.creators.find((x) => creatorKey(x) === key), code, key })).filter((p) => p.c);
+    return `${head}${creatorTabs("verify")}${demo}
+      <section class="card flush" aria-labelledby="owned-title">
+        <div class="card-head pad"><div><h2 class="card-title" id="owned-title">Verified as yours</h2>
+          <p class="card-sub">You get performance alerts for new items from these creators</p></div><span class="chip">${owned.length}</span></div>
+        ${owned.length ? `<ul class="creator-list">${owned.map((c) => creatorRow(c, "owned")).join("")}</ul>` : empty("No verified creators yet. Verify a user or group below.")}
+      </section>
+      ${pending.length ? `<section class="card" aria-labelledby="pending-title">
+        <h2 class="card-title" id="pending-title">Waiting for verification</h2>
+        ${pending.map(({ c, code, key }) => `<div class="verify-box">
+          <div class="verify-head">${avatar(c)}<div><b>${esc(c.name)}</b> ${typeChip(c)}</div></div>
+          <ol class="verify-steps">
+            <li>Copy this code: <code class="code">${code}</code> <button class="btn btn-text small" type="button" data-copy="${code}">${stroke(ICON.copy)} Copy</button></li>
+            <li>${c.type === "user" ? "Paste it anywhere in the <b>About</b> section of the Roblox profile." : "Paste it anywhere in the group's <b>description</b>. You need permission to edit the group."}</li>
+            <li>Come back and check. You can remove the code once you're verified.</li>
+          </ol>
+          <div class="verify-actions">
+            <button class="btn btn-contained" type="button" data-check="${key}"${CR.checking === key ? " disabled" : ""}>${CR.checking === key ? "Checking…" : "Check now"}</button>
+            <button class="btn btn-text" type="button" data-cancel="${key}">Cancel</button>
+          </div>
+        </div>`).join("")}
+      </section>` : ""}
+      <section class="card" aria-labelledby="verify-title">
+        <h2 class="card-title" id="verify-title">Verify a user or group you manage</h2>
+        <p class="card-sub">We'll give you a code to put in the profile or group description. That proves you control it.</p>
+        <form class="id-form" id="verifyForm" novalidate>
+          ${segmented("verifyType", [["user", "User"], ["group", "Group"]], CR.verifyType)}
+          <input class="input" id="verifyId" inputmode="numeric" autocomplete="off" placeholder="${CR.verifyType === "user" ? "User ID" : "Group ID, e.g. 52209118"}" aria-label="Roblox ${CR.verifyType} ID" />
+          <button class="btn btn-contained" type="submit">Get code</button>
+        </form>
+        <p class="form-error" role="alert">${CR.verifyError}</p>
+      </section>`;
+  };
+  const creatorRow = (c, mode) => {
+    const key = creatorKey(c), s = creatorStats(c), open = CR.expanded === key;
+    const muted = has(S.mutedOwned, key);
+    return `<li class="creator-row${open ? " open" : ""}">
+      <div class="creator-main">
+        ${avatar(c)}
+        <div class="creator-info"><b>${esc(c.name)}</b> ${typeChip(c)}
+          <div class="muted small">${s.items.length} new item${s.items.length === 1 ? "" : "s"} this week · ${compact(s.favorites)} favorites${s.best ? ` · best start ${times(s.best.index)}` : ""}</div></div>
+        <div class="creator-actions">
+          ${s.items.length ? `<button class="btn btn-text small" type="button" data-expand="${key}" aria-expanded="${open}">${open ? "Hide items" : "View items"}</button>` : ""}
+          ${mode === "owned"
+            ? `<label class="switch" title="Performance alerts"><input type="checkbox" data-mute="${key}"${muted ? "" : " checked"}/><span class="track"></span><span class="small">Alerts</span></label>
+               <button class="btn btn-text small danger" type="button" data-unown="${key}">Remove</button>`
+            : `<button class="btn btn-outlined small" type="button" data-unfollow="${key}">Unfollow</button>`}
+        </div>
+      </div>
+      ${open ? `<div class="creator-items">${s.items.map((it) => `<a class="mini-item" href="#" data-item="${it.id}">${itemIcon(it, "gicon sm")}
+        <span class="game-meta"><span class="game-title">${esc(it.name)}</span><span class="game-date">${it.category} · ${age(it.hours)} · ${int(it.favorites)} favorites</span></span>${indexChip(it.index)}</a>`).join("")}</div>` : ""}
+    </li>`;
+  };
+  views.creators.after = (tab) => {
+    bindControls({ followType: (v) => { CR.followType = v; CR.followError = ""; }, verifyType: (v) => { CR.verifyType = v; CR.verifyError = ""; } });
+    const ff = $("#followForm");
+    if (ff) ff.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const p = parseCreatorInput($("#followId").value, CR.followType);
+      if (p.error) { CR.followError = p.error; return refresh(); }
+      const c = findCreator(p.type, p.id);
+      if (!c) { CR.followType = p.type; CR.followError = `No public Roblox ${p.type} with ID ${p.id} in the sample directory. Try user 1122334455 or group 77001234.`; return refresh(); }
+      const key = creatorKey(c);
+      if (has(S.ownedCreators, key)) { CR.followError = `${c.name} is already verified as yours, so you get its alerts already.`; return refresh(); }
+      if (has(S.followedCreators, key)) { CR.followError = `You already follow ${c.name}.`; return refresh(); }
+      toggle(S.followedCreators, key, true);
+      CR.followError = ""; CR.followType = p.type; CR.expanded = key;
+      toast(`Following ${c.name}`);
+      refresh();
+    });
+    const vf = $("#verifyForm");
+    if (vf) vf.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const p = parseCreatorInput($("#verifyId").value, CR.verifyType);
+      if (p.error) { CR.verifyError = p.error; return refresh(); }
+      const c = findCreator(p.type, p.id);
+      if (!c) { CR.verifyType = p.type; CR.verifyError = `No public Roblox ${p.type} with ID ${p.id} in the sample directory. Try group 52209118 or user 1122334455.`; return refresh(); }
+      const key = creatorKey(c);
+      if (has(S.ownedCreators, key)) { CR.verifyError = `${c.name} is already verified.`; return refresh(); }
+      const pend = { ...S.pending.get() };
+      if (!pend[key]) pend[key] = "UGC-" + Math.random().toString(36).slice(2, 6).toUpperCase() + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+      S.pending.set(pend);
+      CR.verifyError = ""; CR.verifyType = p.type;
+      refresh();
+    });
+  };
+  // Creator actions use delegation so they survive re-renders.
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-expand],[data-unfollow],[data-follow-key],[data-unown],[data-check],[data-cancel],[data-copy]");
+    if (!t || modal.contains(t)) return;
+    const name = (key) => (D.creators.find((c) => creatorKey(c) === key) || {}).name;
+    if (t.dataset.expand) { CR.expanded = CR.expanded === t.dataset.expand ? null : t.dataset.expand; return refresh(); }
+    if (t.dataset.unfollow) { toggle(S.followedCreators, t.dataset.unfollow, false); toast(`Unfollowed ${name(t.dataset.unfollow)}`); return refresh(); }
+    if (t.dataset.followKey) { toggle(S.followedCreators, t.dataset.followKey, true); toast(`Following ${name(t.dataset.followKey)}`); return refresh(); }
+    if (t.dataset.unown) { toggle(S.ownedCreators, t.dataset.unown, false); toast(`${name(t.dataset.unown)} is no longer verified as yours`); return refresh(); }
+    if (t.dataset.cancel) { const p = { ...S.pending.get() }; delete p[t.dataset.cancel]; S.pending.set(p); return refresh(); }
+    if (t.dataset.copy) {
+      const done = () => toast("Code copied");
+      try { navigator.clipboard.writeText(t.dataset.copy).then(done, () => toast(`Copy this code: ${t.dataset.copy}`)); } catch { toast(`Copy this code: ${t.dataset.copy}`); }
+      return;
+    }
+    if (t.dataset.check) {
+      const key = t.dataset.check;
+      CR.checking = key; refresh();
+      setTimeout(() => { // simulated check of the profile/group description
+        const p = { ...S.pending.get() }; delete p[key]; S.pending.set(p);
+        toggle(S.ownedCreators, key, true);
+        toggle(S.followedCreators, key, false);
+        CR.checking = null;
+        toast(`Verified ${name(key)}. You'll get performance alerts for its new items.`);
+        refresh();
+      }, 1200);
+    }
+  });
+  document.addEventListener("change", (e) => {
+    const m = e.target.closest("[data-mute]");
+    if (!m) return;
+    toggle(S.mutedOwned, m.dataset.mute, !m.checked);
+    toast(m.checked ? "Performance alerts on" : "Performance alerts off");
+    refresh();
   });
 
-  /* ---------- Search over this week's new releases ---------- */
+  /* ---------------- Alerts ---------------- */
+  const AF = { read: "all", source: "all" };
+  views.alerts = () => {
+    const all = visibleAlerts();
+    const list = all.filter((a) => (AF.read === "all" || !isRead(a)) && (AF.source === "all" || alertSource(a) === AF.source));
+    const unread = all.filter((a) => !isRead(a)).length;
+    const unreadInView = list.filter((a) => !isRead(a)).length;
+    return `
+      ${pageHead("Alerts", "Changes on creators and items you follow, plus performance alerts for your own new items.")}
+      <div class="toolbar">
+        ${segmented("read", [["all", "All"], ["unread", `Unread${unread ? ` (${unread})` : ""}`]], AF.read)}
+        ${segmented("source", [["all", "All sources"], ["following", "Following"], ["mine", "My items"]], AF.source)}
+        <div class="toolbar-right"><button class="btn btn-outlined small" type="button" id="markAll"${unreadInView ? "" : " disabled"}>Mark all as read</button></div>
+      </div>
+      <section class="card flush">
+        ${list.length ? `<ul class="alert-feed">${list.map((a) => {
+          const it = itemById.get(a.itemId), read = isRead(a), mine = alertSource(a) === "mine";
+          return `<li class="feed-item${read ? "" : " unread"}">
+            <span class="unread-dot" aria-hidden="true"></span>
+            <span class="alert-icon ${a.type}">${stroke(ICON[a.type])}</span>
+            <div class="alert-body">
+              <div class="alert-text">${esc(a.text)}</div>
+              <div class="muted small"><span class="src ${mine ? "mine" : ""}">${mine ? "My items" : "Following"}</span> · ${esc(it.creator)} · ${ago(a.at)}${read ? "" : ' · <b class="unread-label">Unread</b>'}</div>
+            </div>
+            <div class="feed-actions">
+              <button class="btn btn-outlined small" type="button" data-item="${it.id}" data-alert="${a.id}">${stroke(ICON.open)} Open item</button>
+              <button class="btn btn-text small" type="button" data-toggle-read="${a.id}">${read ? "Mark unread" : "Mark read"}</button>
+            </div>
+          </li>`;
+        }).join("")}</ul>` : empty(AF.read === "unread" ? "You're all caught up." : "No alerts match these filters.")}
+      </section>
+      <p class="caption muted">Alerts for creators you unfollow, or for verified creators with alerts turned off, are hidden.</p>`;
+  };
+  views.alerts.after = () => {
+    bindControls({ read: (v) => { AF.read = v; }, source: (v) => { AF.source = v; } });
+    const btn = $("#markAll");
+    if (btn) btn.addEventListener("click", () => {
+      const ids = visibleAlerts().filter((a) => (AF.source === "all" || alertSource(a) === AF.source)).map((a) => a.id);
+      S.readAlerts.set([...new Set([...S.readAlerts.get(), ...ids])]);
+      toast("Marked as read");
+      refresh();
+    });
+  };
+  // Opening an item from an alert marks the alert as read; the toggle button flips it.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-alert]");
+    if (a) { toggle(S.readAlerts, a.dataset.alert, true); setTimeout(refresh, 0); }
+    const t = e.target.closest("[data-toggle-read]");
+    if (t) { toggle(S.readAlerts, t.dataset.toggleRead); refresh(); }
+  }, true);
+
+  /* ---------------- Pages that aren't built yet ---------------- */
+  views.placeholder = (page) => `
+    ${pageHead(NAV_LABEL[page] || "Not found")}
+    <section class="card">${empty(NAV_LABEL[page] ? "This page isn't built yet." : `There's no page here. <a class="link" href="#/overview">Go to Overview</a>`)}</section>`;
+
+  /* =====================================================================
+     Router
+     ===================================================================== */
+  const parseHash = () => {
+    const [path, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
+    const [page = "overview", tab = null] = path.split("/").filter(Boolean);
+    const params = Object.fromEntries(new URLSearchParams(query));
+    return { page: page || "overview", tab, params };
+  };
+  const render = (keepScroll) => {
+    const { page, tab, params } = current;
+    const view = views[page];
+    const html = view ? view(tab, params) : views.placeholder(page);
+    hideTip();
+    const y = scrollY;
+    $("#view").innerHTML = html;
+    renderNav(page);
+    document.title = `${NAV_LABEL[page] || "Gamalytic"} · Gamalytic`;
+    if (view && view.after) view.after(tab, params);
+    if (keepScroll) scrollTo(0, y);
+  };
+  const refresh = () => render(true);
+  const onRoute = () => {
+    const next = parseHash();
+    const samePage = next.page === current.page && next.tab === current.tab;
+    current = { ...next, scrollToTheme: next.page === "trends" && !!next.params.theme && samePage };
+    render(samePage);
+    if (!samePage) scrollTo(0, 0);
+    setDrawer(false);
+    if (!modal.hidden) closeItem();
+  };
+  addEventListener("hashchange", onRoute);
+
+  /* =====================================================================
+     Search (all items, opens the item panel)
+     ===================================================================== */
   const search = $("#search"), popup = $("#searchPopup"), box = search.parentElement;
   let hits = [], active = -1;
   const renderSearch = () => {
     const q = search.value.trim().toLowerCase();
     box.classList.toggle("has-value", !!search.value);
     if (!q) { popup.classList.remove("open"); return; }
-    hits = ranked.filter((g) => (g.name + " " + g.creator + " " + g.category).toLowerCase().includes(q)).slice(0, 8);
+    hits = items.filter((g) => (g.name + " " + g.creator + " " + g.category).toLowerCase().includes(q))
+      .sort((a, b) => b.gain24 - a.gain24).slice(0, 8);
     active = hits.length ? 0 : -1;
     popup.innerHTML = hits.length
-      ? hits.map((g, i) => `<a class="search-option${i === active ? " active" : ""}" role="option" href="#">
-          ${icon(g, "gicon sm")}<span><span class="opt-title">${esc(g.name)}</span><br><span class="opt-sub">${g.category} · ${g.price} R$ · ${int(g.favorites)} favorites · start index ${times(g.index)}</span></span></a>`).join("")
+      ? hits.map((g, i) => `<a class="search-option${i === active ? " active" : ""}" role="option" href="#" data-item="${g.id}">
+          ${itemIcon(g, "gicon sm")}<span><span class="opt-title">${esc(g.name)}</span><br><span class="opt-sub">${esc(g.creator)} · ${g.category} · ${g.price} R$ · +${int(g.gain24)} favorites in 24h</span></span></a>`).join("")
       : `<div class="search-empty">No matching items</div>`;
     popup.classList.add("open");
   };
   const setActive = (i) => {
-    const opts = popup.querySelectorAll(".search-option");
+    const opts = $$(".search-option", popup);
     if (!opts.length) return;
     active = (i + opts.length) % opts.length;
     opts.forEach((o, k) => o.classList.toggle("active", k === active));
@@ -393,19 +1089,20 @@
   search.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setActive(active + 1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive(active - 1); }
+    else if (e.key === "Enter" && hits[active]) { e.preventDefault(); popup.classList.remove("open"); openItem(hits[active].id); }
     else if (e.key === "Escape") { popup.classList.remove("open"); search.blur(); }
   });
+  popup.addEventListener("click", () => popup.classList.remove("open"));
   $("#searchClear").addEventListener("click", () => { search.value = ""; renderSearch(); search.focus(); });
   document.addEventListener("click", (e) => { if (!e.target.closest(".search")) popup.classList.remove("open"); });
 
-  let resizeTimer;
-  addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(renderCurve, 120); });
-
-  /* ---------- Theme toggle ---------- */
+  /* =====================================================================
+     Theme toggle, sidebar collapse, mobile drawer
+     ===================================================================== */
   const themeBtn = $("#themeBtn");
   const paintThemeBtn = () => {
     const dark = root.classList.contains("dark");
-    themeBtn.innerHTML = svg(dark ? "sun" : "moon");
+    themeBtn.innerHTML = fillIcon(dark ? THEME_ICONS.sun : THEME_ICONS.moon);
     themeBtn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
   };
   themeBtn.addEventListener("click", () => {
@@ -414,24 +1111,34 @@
     root.classList.toggle("light", !toDark);
     try { localStorage.setItem("mui-mode", toDark ? "dark" : "light"); } catch {}
     paintThemeBtn();
+    refresh(); // charts read CSS colours at render time
   });
   paintThemeBtn();
 
-  /* ---------- Sidebar collapse (desktop) / drawer (mobile) ---------- */
   const collapseBtn = $("#collapseBtn");
-  const paintCollapse = () => {
-    collapseBtn.querySelector(".nav-text").textContent = root.classList.contains("sidebar-collapsed") ? "Expand sidebar" : "Collapse sidebar";
-  };
+  const paintCollapse = () => { $(".nav-text", collapseBtn).textContent = root.classList.contains("sidebar-collapsed") ? "Expand sidebar" : "Collapse sidebar"; };
   collapseBtn.addEventListener("click", () => {
     const c = root.classList.toggle("sidebar-collapsed");
     try { localStorage.setItem("sidebarCollapsed", String(c)); } catch {}
     paintCollapse();
+    setTimeout(refresh, 220); // re-measure charts after the width transition
   });
   paintCollapse();
 
   const sidebar = $("#sidebar"), backdrop = $("#backdrop");
-  const setDrawer = (open) => { sidebar.classList.toggle("open", open); backdrop.classList.toggle("open", open); };
+  function setDrawer(open) { sidebar.classList.toggle("open", open); backdrop.classList.toggle("open", open); }
   $("#menuBtn").addEventListener("click", () => setDrawer(true));
   backdrop.addEventListener("click", () => setDrawer(false));
-  addEventListener("keydown", (e) => { if (e.key === "Escape") setDrawer(false); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && modal.hidden) setDrawer(false); });
+
+  let resizeTimer;
+  addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (current.page === "overview") renderChart($("#curve"), itemChart(byIndex[0]).cfg);
+      if (!modal.hidden && modalItem) renderChart($("#modalCurve"), itemChart(modalItem).cfg);
+    }, 120);
+  });
+
+  onRoute();
 })();
