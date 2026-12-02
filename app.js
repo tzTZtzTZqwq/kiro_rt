@@ -409,9 +409,11 @@
   const openItem = (id) => {
     const it = itemById.get(+id);
     if (!it) return;
+    const wasOpen = !!modalItem;
     modalItem = it;
-    lastFocus = document.activeElement;
+    if (!wasOpen) lastFocus = document.activeElement;
     modal.hidden = false; // show first so the chart can measure its real width
+    if (!wasOpen) $(".modal-body", modal).scrollTop = 0;
     renderModal();
     document.body.classList.add("modal-open");
     requestAnimationFrame(() => { modal.classList.add("open"); $(".modal-close", modal).focus(); });
@@ -419,7 +421,7 @@
   const closeItem = () => {
     modal.classList.remove("open");
     document.body.classList.remove("modal-open");
-    setTimeout(() => { modal.hidden = true; }, 150);
+    setTimeout(() => { if (!modalItem) modal.hidden = true; }, 240);
     hideTip();
     modalItem = null;
     if (lastFocus && lastFocus.focus) lastFocus.focus();
@@ -427,34 +429,45 @@
   const renderModal = () => {
     const it = modalItem, c = creatorOf(it), cat = D.categories[it.category];
     const following = has(S.followedItems, it.id);
+    const owned = c && has(S.ownedCreators, creatorKey(c));
     const ch = itemChart(it);
-    const creatorTag = !c ? "" : has(S.ownedCreators, creatorKey(c)) ? '<span class="chip small mine">Yours</span>'
-      : has(S.followedCreators, creatorKey(c)) ? '<span class="chip small">Following creator</span>' : "";
-    $(".modal-body", modal).innerHTML = `
-      <div class="modal-head">
-        ${itemIcon(it, "gicon lg")}
-        <div class="game-meta">
-          <h2 class="modal-title" id="itemModalTitle">${esc(it.name)}</h2>
-          <span class="muted small">by ${esc(it.creator)} ${creatorTag} · ${it.category} · on sale ${age(it.hours)}${it.isNew ? "" : ""}</span>
+    const hue = hash(it.name) % 360;
+    const creatorTag = owned ? '<span class="chip small mine">Yours</span>'
+      : c && has(S.followedCreators, creatorKey(c)) ? '<span class="chip small">Following</span>' : "";
+    const body = $(".modal-body", modal), keep = body.scrollTop;
+    body.innerHTML = `
+      <div class="drawer-hero" style="background:linear-gradient(135deg,hsl(${hue} 60% 55%),hsl(${(hue + 55) % 360} 55% 36%))">
+        <span class="ic-initials" aria-hidden="true">${esc(initials(it.name))}</span>
+        ${it.isNew ? '<span class="tag new drawer-tag">New</span>' : ""}
+      </div>
+      <div class="drawer-section">
+        <h2 class="modal-title" id="itemModalTitle">${esc(it.name)}</h2>
+        <div class="drawer-creator">by <b>${esc(it.creator)}</b> ${creatorTag}</div>
+        <div class="muted small">${it.category} · on sale ${age(it.hours)}${c ? ` · ${c.type === "user" ? "User" : "Group"} ${c.robloxId}` : ""}</div>
+        <div class="drawer-key">
+          <span class="ic-price"><span class="robux">R$</span> ${int(it.price)}</span>
+          <span class="ic-fav">${stroke(ICON.heart)} ${int(it.favorites)} favorites</span>
         </div>
       </div>
-      <div class="focus-stats">
-        <div><span class="stat-label">Favorites</span><span class="stat-value">${int(it.favorites)}</span></div>
+      <div class="drawer-stats">
         <div><span class="stat-label">Last 24h</span><span class="stat-value">+${int(it.gain24)}</span></div>
         ${it.isNew
           ? `<div><span class="stat-label">Start index</span><span class="stat-value accent">${times(it.index)}</span><span class="stat-note muted">Typical now ${int(it.typical)}</span></div>`
           : `<div><span class="stat-label">vs. typical day</span><span class="stat-value accent">${times(it.gain24 / cat.daily)}</span><span class="stat-note muted">Typical ${int(cat.daily)}/day</span></div>`}
-        <div><span class="stat-label">Price</span><span class="stat-value">${it.price} R$</span><span class="stat-note muted">Category median ${cat.price} R$</span></div>
+        <div><span class="stat-label">Est. sales</span><span class="stat-value">${int(it.sales)}</span></div>
+        <div><span class="stat-label">Category median</span><span class="stat-value">${cat.price} R$</span><span class="stat-note muted">${it.price > cat.price ? "This item costs more" : it.price < cat.price ? "This item costs less" : "Same price"}</span></div>
       </div>
-      <div class="subhead"><span>${ch.title}</span><span class="legend"><i class="lg-line"></i>This item <i class="lg-dash"></i>Typical</span></div>
-      <div class="curve" id="modalCurve"></div>
-      <p class="caption muted chart-note">${ch.note}</p>
-      <div class="modal-actions">
-        <button class="btn ${following ? "btn-outlined" : "btn-contained"}" type="button" data-follow-item="${it.id}" aria-pressed="${following}">
-          <span class="btn-icon">${stroke(following ? ICON.check : ICON.bell)}</span>${following ? "Following item" : "Follow item"}
-        </button>
-        ${c && !has(S.ownedCreators, creatorKey(c)) ? `<button class="btn btn-outlined" type="button" data-follow-creator="${creatorKey(c)}">${has(S.followedCreators, creatorKey(c)) ? "Unfollow creator" : "Follow creator"}</button>` : ""}
+      <div class="drawer-section">
+        <div class="subhead"><span>${ch.title}</span><span class="legend"><i class="lg-line"></i>This item <i class="lg-dash"></i>Typical</span></div>
+        <div class="curve" id="modalCurve"></div>
+        <p class="caption muted chart-note">${ch.note}</p>
       </div>`;
+    body.scrollTop = keep;
+    $(".drawer-foot", modal).innerHTML = `
+      <button class="btn ${following ? "btn-outlined" : "btn-contained"}" type="button" data-follow-item="${it.id}" aria-pressed="${following}">
+        <span class="btn-icon">${stroke(following ? ICON.check : ICON.bell)}</span>${following ? "Following item" : "Follow item"}
+      </button>
+      ${c && !owned ? `<button class="btn btn-outlined" type="button" data-follow-creator="${creatorKey(c)}">${has(S.followedCreators, creatorKey(c)) ? "Unfollow creator" : "Follow creator"}</button>` : ""}`;
     renderChart($("#modalCurve"), ch.cfg);
   };
   modal.addEventListener("click", (e) => {

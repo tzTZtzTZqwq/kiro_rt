@@ -108,11 +108,15 @@
     </main>
   </div>
 
-  <div class="modal" id="itemModal" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle" hidden>
-    <div class="modal-panel">
-      <button class="icon-btn modal-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <div class="modal drawer" id="itemModal" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle" hidden>
+    <aside class="modal-panel">
+      <header class="drawer-bar">
+        <span class="drawer-label">Item details</span>
+        <button class="icon-btn modal-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
       <div class="modal-body"></div>
-    </div>
+      <footer class="drawer-foot"></footer>
+    </aside>
   </div>
   <div class="tooltip" id="tooltip" role="tooltip"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
