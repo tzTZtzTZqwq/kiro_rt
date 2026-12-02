@@ -196,15 +196,56 @@
     const h = hash(c.name) % 360;
     return `<span class="avatar ${c.type}" style="background:hsl(${h} 45% 42%)" aria-hidden="true">${esc(c.name[0])}</span>`;
   };
-  // Clickable item name cell. data-item opens the item panel.
-  const itemCell = (it, sub) => `
-    <a class="game-link" href="#" data-item="${it.id}">
-      ${itemIcon(it)}
-      <span class="game-meta">
-        <span class="game-title">${esc(it.name)}</span>
-        <span class="game-date">${sub ?? `${esc(it.creator)} · ${it.category}`}</span>
-      </span>
+  /* Item card. The whole card opens the item panel (data-item).
+     variant: "start" (start index) · "launch" (6/12/24h) · "gainer" (24h gain) · "theme" · "mini" */
+  const itemCard = (it, o = {}) => {
+    const v = o.variant || "start";
+    const tags = [
+      isOwnedItem(it) ? '<span class="tag mine">Yours</span>' : "",
+      o.showNew && it.isNew ? '<span class="tag new">New</span>' : "",
+    ].join("");
+    let metrics = "";
+    if (v === "start" || v === "mini") {
+      metrics = `<div class="ic-metric" data-start-tip="${it.id}">
+          <div class="ic-big"><b class="accent">${times(it.index)}</b><span class="muted small">start index</span></div>
+          ${v === "start" ? `<span class="index-bar"><span style="width:${Math.min(100, (it.index / (o.maxIndex || it.index)) * 100)}%"></span></span>` : ""}
+          <div class="muted small">${compact(it.favorites)} fav. vs ${compact(it.typical)} typical</div>
+        </div>`;
+    } else if (v === "launch") {
+      const win = (w) => {
+        const x = it.windows[w];
+        return x
+          ? `<div class="ic-win${w === o.window ? " on" : ""}" data-win="${it.id}:${w}"><span class="ic-wl">${w}h</span><b>${compact(x.favorites)}</b>${indexChip(x.index)}</div>`
+          : `<div class="ic-win empty${w === o.window ? " on" : ""}" data-tip="Not ${w} hours on sale yet"><span class="ic-wl">${w}h</span><b>—</b><span class="ix none">&nbsp;</span></div>`;
+      };
+      metrics = `<div class="ic-wins">${win(6)}${win(12)}${win(24)}</div>
+        <div class="ic-foot muted small"><span>Now ${int(it.favorites)}</span>${indexChip(it.index)}</div>`;
+    } else if (v === "gainer") {
+      const before = it.favorites - it.gain24;
+      metrics = `<div class="ic-metric">
+          <div class="ic-big"><b class="gain">+${int(it.gain24)}</b><span class="muted small">in 24h</span></div>
+          <span class="index-bar"><span style="width:${(it.gain24 / (o.maxGain || it.gain24)) * 100}%"></span></span>
+          <div class="muted small">${compact(it.favorites)} total · ${before > 0 ? signedPct(it.gain24 / before, it.gain24 / before < 0.1 ? 1 : 0) : "new"}</div>
+        </div>`;
+    } else if (v === "theme") {
+      metrics = `<div class="ic-foot"><span><b>+${int(it.gain24)}</b> <span class="muted small">24h</span></span>${it.isNew ? indexChip(it.index) : '<span class="muted small">' + compact(it.favorites) + " total</span>"}</div>`;
+    }
+    const h = hash(it.name) % 360;
+    return `<a class="item-card ${v}" href="#" data-item="${it.id}" aria-label="${esc(it.name)} by ${esc(it.creator)}">
+      <div class="ic-thumb" style="background:linear-gradient(135deg,hsl(${h} 60% 55%),hsl(${(h + 55) % 360} 55% 36%))">
+        <span class="ic-initials" aria-hidden="true">${esc(initials(it.name))}</span>
+        ${o.rank ? `<span class="ic-rank${o.rank === 1 ? " first" : ""}">${o.rank}</span>` : ""}
+        ${tags ? `<span class="ic-tags">${tags}</span>` : ""}
+      </div>
+      <div class="ic-body">
+        <div class="ic-name">${esc(it.name)}</div>
+        <div class="ic-sub muted small">${esc(it.creator)} · ${it.category}</div>
+        <div class="ic-price small"><span class="robux">R$</span> ${it.price}<span class="muted"> · ${age(it.hours)} on sale</span></div>
+        ${metrics}
+      </div>
     </a>`;
+  };
+  const cardGrid = (cards, cls = "") => `<div class="item-grid ${cls}">${cards.join("")}</div>`;
   const indexChip = (x) => `<span class="ix ${x >= 1 ? "up" : "down"}">${times(x)}</span>`;
   const empty = (msg) => `<div class="empty">${msg}</div>`;
   const pageHead = (title, lead) => `
@@ -533,17 +574,7 @@
               <p class="card-sub">Start index = favorites ÷ the typical (median) new item in the same category, same time on sale</p></div>
             <a class="link" href="#/catalog/launches">All launches</a>
           </div>
-          <div class="table-wrap"><table class="table dash-table" aria-label="Top 8 strongest starts">
-            <thead><tr><th class="col-rank" scope="col">#</th><th scope="col">Item</th><th scope="col" class="right hide-sm">Price</th>
-              <th scope="col" class="right hide-xs">On sale</th><th scope="col" class="right">Favorites</th><th scope="col" class="right hide-sm">Typical</th>
-              <th scope="col" class="col-index">Start index</th></tr></thead>
-            <tbody>${top8.map((g, i) => `<tr data-id="${g.id}">
-              <td class="col-rank">${i + 1}</td><th scope="row">${itemCell(g)}</th>
-              <td class="num hide-sm">${g.price} R$</td><td class="num hide-xs">${age(g.hours)}</td>
-              <td class="num">${int(g.favorites)}</td><td class="num muted hide-sm">${int(g.typical)}</td>
-              <td class="col-index"><div class="index-cell"><span class="index-bar"><span style="width:${(g.index / maxIndex) * 100}%"></span></span><b class="index-val">${times(g.index)}</b></div></td>
-            </tr>`).join("")}</tbody>
-          </table></div>
+          ${cardGrid(top8.map((g, i) => itemCard(g, { variant: "start", rank: i + 1, maxIndex })), "compact")}
         </section>
 
         <section class="card focus" aria-labelledby="focus-title">
@@ -610,13 +641,14 @@
     const t = themes.find((x) => x.slug === el.dataset.pulse);
     bindTip(el, `<b>${esc(t.name)}</b>${t.daily.map((v, k) => `${["2 days ago", "Yesterday", "Today"][k]} +${int(v)}`).join("<br>")}`);
   });
+  const bindStartTips = () => $$("[data-start-tip]").forEach((el) => {
+    const g = itemById.get(+el.dataset.startTip);
+    bindTip(el, `<b>${esc(g.name)}</b>${int(g.favorites)} favorites ÷ ${int(g.typical)} for a typical new ${catName(g.category)} after ${age(g.hours)}<br>= start index ${times(g.index)}`);
+  });
   views.overview.after = () => {
     const focus = byIndex[0];
     renderChart($("#curve"), itemChart(focus, focus.name).cfg);
-    $$(".dash-table tbody tr").forEach((tr) => {
-      const g = itemById.get(+tr.dataset.id);
-      bindTip($(".index-cell", tr), `<b>${esc(g.name)}</b>${int(g.favorites)} favorites ÷ ${int(g.typical)} for a typical new ${catName(g.category)} after ${age(g.hours)}<br>= start index ${times(g.index)}`);
-    });
+    bindStartTips();
     $("#followBtn").addEventListener("click", () => {
       const on = !has(S.followedItems, focus.id);
       toggle(S.followedItems, focus.id, on);
@@ -641,11 +673,6 @@
       const w = CF.window;
       const rows = newItems.filter((it) => (CF.category === "all" || it.category === CF.category) && scopeOk(it, CF.scope))
         .sort((a, b) => (b.windows[w] ? b.windows[w].index : -1) - (a.windows[w] ? a.windows[w].index : -1) || b.index - a.index);
-      const cell = (it, win) => {
-        const x = it.windows[win];
-        if (!x) return `<td class="num muted win${win === w ? " on" : ""}" data-tip="Not ${win} hours on sale yet">—</td>`;
-        return `<td class="num win${win === w ? " on" : ""}" data-win="${it.id}:${win}">${int(x.favorites)}<br>${indexChip(x.index)}</td>`;
-      };
       const emptyMsg = CF.scope === "mine" && !owned.length
         ? `You haven't verified any creators yet. <a class="link" href="#/creators/verify">Verify a user or group</a> to see your launches here.`
         : CF.scope === "following" && !followed.length
@@ -663,16 +690,7 @@
           <div class="card-head pad"><div><h2 class="card-title">New Launches</h2>
             <p class="card-sub">Items put on sale in the last 7 days · favorites at 6, 12 and 24 hours on sale, with the multiple of a typical new item at the same point · sorted by the ${w}h multiple</p></div>
             <span class="chip">${rows.length} item${rows.length === 1 ? "" : "s"}</span></div>
-          ${rows.length ? `<div class="table-wrap"><table class="table dash-table launches" aria-label="New launches">
-            <thead><tr><th scope="col">Item</th><th scope="col" class="right hide-sm">Price</th><th scope="col" class="right hide-xs">On sale</th>
-              <th scope="col" class="right win${w === 6 ? " on" : ""}">6h</th><th scope="col" class="right win${w === 12 ? " on" : ""}">12h</th><th scope="col" class="right win${w === 24 ? " on" : ""}">24h</th>
-              <th scope="col" class="right hide-sm">Now</th></tr></thead>
-            <tbody>${rows.map((it) => `<tr>
-              <th scope="row">${itemCell(it, `${esc(it.creator)} · ${it.category}${isOwnedItem(it) ? ' · <span class="mine-tag">Yours</span>' : ""}`)}</th>
-              <td class="num hide-sm">${it.price} R$</td><td class="num hide-xs">${age(it.hours)}</td>
-              ${cell(it, 6)}${cell(it, 12)}${cell(it, 24)}
-              <td class="num hide-sm">${int(it.favorites)}<br>${indexChip(it.index)}</td>
-            </tr>`).join("")}</tbody></table></div>` : empty(emptyMsg)}
+          ${rows.length ? `<div class="pad-x">${cardGrid(rows.map((it) => itemCard(it, { variant: "launch", window: w })))}</div>` : empty(emptyMsg)}
         </section>`;
     }
     const rows = items.filter((it) => (CF.gCategory === "all" || it.category === CF.gCategory) && scopeOk(it, CF.gScope))
@@ -689,21 +707,7 @@
         <div class="card-head pad"><div><h2 class="card-title">24h Gainers</h2>
           <p class="card-sub">Items with the most new favorites in the last 24 hours, new and old</p></div>
           <span class="chip">Top ${rows.length}</span></div>
-        ${rows.length ? `<div class="table-wrap"><table class="table dash-table" aria-label="24 hour gainers">
-          <thead><tr><th class="col-rank" scope="col">#</th><th scope="col">Item</th><th scope="col" class="right hide-xs">On sale</th>
-            <th scope="col" class="col-index">New favorites, 24h</th><th scope="col" class="right hide-sm">Total</th><th scope="col" class="right">Growth</th><th scope="col" class="right hide-sm">Price</th></tr></thead>
-          <tbody>${rows.map((it, i) => {
-            const before = it.favorites - it.gain24;
-            return `<tr>
-              <td class="col-rank">${i + 1}</td>
-              <th scope="row">${itemCell(it, `${esc(it.creator)} · ${it.category}${it.isNew ? ' · <span class="new-tag">New</span>' : ""}`)}</th>
-              <td class="num hide-xs">${age(it.hours)}</td>
-              <td class="col-index"><div class="index-cell"><span class="index-bar"><span style="width:${(it.gain24 / maxGain) * 100}%"></span></span><b class="index-val wide">+${int(it.gain24)}</b></div></td>
-              <td class="num hide-sm">${compact(it.favorites)}</td>
-              <td class="num">${before > 0 ? signedPct(it.gain24 / before, it.gain24 / before < 0.1 ? 1 : 0) : '<span class="muted">New</span>'}</td>
-              <td class="num hide-sm">${it.price} R$</td>
-            </tr>`;
-          }).join("")}</tbody></table></div>` : empty("No items match these filters.")}
+        ${rows.length ? `<div class="pad-x">${cardGrid(rows.map((it, i) => itemCard(it, { variant: "gainer", rank: i + 1, maxGain, showNew: true })))}</div>` : empty("No items match these filters.")}
       </section>`;
   };
   views.catalog.after = () => {
@@ -754,12 +758,7 @@
           <div class="card-head pad"><div><h2 class="card-title" id="theme-title">${esc(selected.name)}</h2>
             <p class="card-sub">${int(selected.releases)} new items in 3 days · +${compact(selected.total)} favorites · ${int(selected.perItem)} favorites per new item · growth ${signedPct(selected.growth)}</p></div>
             <span class="chip">${tItems.length} tracked item${tItems.length === 1 ? "" : "s"}</span></div>
-          <div class="table-wrap"><table class="table dash-table" aria-label="Items in ${esc(selected.name)}">
-            <thead><tr><th scope="col">Item</th><th scope="col" class="right hide-xs">On sale</th><th scope="col" class="right">Last 24h</th><th scope="col" class="right hide-sm">Favorites</th><th scope="col" class="right">Start index</th></tr></thead>
-            <tbody>${tItems.map((it) => `<tr><th scope="row">${itemCell(it, `${esc(it.creator)} · ${it.category}${it.isNew ? ' · <span class="new-tag">New</span>' : ""}`)}</th>
-              <td class="num hide-xs">${age(it.hours)}</td><td class="num">+${int(it.gain24)}</td><td class="num hide-sm">${compact(it.favorites)}</td>
-              <td class="num">${it.isNew ? indexChip(it.index) : '<span class="muted">—</span>'}</td></tr>`).join("")}</tbody>
-          </table></div>
+          <div class="pad-x">${cardGrid(tItems.map((it) => itemCard(it, { variant: "theme", showNew: true })))}</div>
         </section>`;
     }
     const rows = themes.slice().sort((a, b) => b.gap - a.gap).filter((t) => !TF.onlyOutpacing || t.gap > 0);
@@ -897,11 +896,11 @@
             : `<button class="btn btn-outlined small" type="button" data-unfollow="${key}">Unfollow</button>`}
         </div>
       </div>
-      ${open ? `<div class="creator-items">${s.items.map((it) => `<a class="mini-item" href="#" data-item="${it.id}">${itemIcon(it, "gicon sm")}
-        <span class="game-meta"><span class="game-title">${esc(it.name)}</span><span class="game-date">${it.category} · ${age(it.hours)} · ${int(it.favorites)} favorites</span></span>${indexChip(it.index)}</a>`).join("")}</div>` : ""}
+      ${open ? `<div class="creator-items">${cardGrid(s.items.map((it) => itemCard(it, { variant: "mini" })), "compact")}</div>` : ""}
     </li>`;
   };
   views.creators.after = (tab) => {
+    bindStartTips();
     bindControls({ followType: (v) => { CR.followType = v; CR.followError = ""; }, verifyType: (v) => { CR.verifyType = v; CR.verifyError = ""; } });
     const ff = $("#followForm");
     if (ff) ff.addEventListener("submit", (e) => {
