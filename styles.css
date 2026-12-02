@@ -785,3 +785,11 @@ body.modal-open { overflow: hidden; }
   .ic-big b { font-size: 1.15rem; }
   .pad-x { padding: 0 12px 12px; }
 }
+
+/* Simplified item card: image · name · creator · price · favorites */
+.ic-body { gap: 2px; }
+.ic-name { min-height: 0; }
+.ic-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.ic-price { font-weight: 600; font-size: 0.9rem; }
+.ic-fav { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.ic-fav svg { width: 15px; height: 15px; color: #e5484d; fill: none; }

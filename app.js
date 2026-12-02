@@ -63,6 +63,7 @@
     open: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
     chevron: "M9 6l6 6-6 6",
     group: "M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M22 20v-1.5a4 4 0 0 0-3-3.85M16 4.15a3.5 3.5 0 0 1 0 6.7",
+    heart: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
     user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
   };
 
@@ -196,52 +197,20 @@
     const h = hash(c.name) % 360;
     return `<span class="avatar ${c.type}" style="background:hsl(${h} 45% 42%)" aria-hidden="true">${esc(c.name[0])}</span>`;
   };
-  /* Item card. The whole card opens the item panel (data-item).
-     variant: "start" (start index) · "launch" (6/12/24h) · "gainer" (24h gain) · "theme" · "mini" */
-  const itemCard = (it, o = {}) => {
-    const v = o.variant || "start";
-    const tags = [
-      isOwnedItem(it) ? '<span class="tag mine">Yours</span>' : "",
-      o.showNew && it.isNew ? '<span class="tag new">New</span>' : "",
-    ].join("");
-    let metrics = "";
-    if (v === "start" || v === "mini") {
-      metrics = `<div class="ic-metric" data-start-tip="${it.id}">
-          <div class="ic-big"><b class="accent">${times(it.index)}</b><span class="muted small">start index</span></div>
-          ${v === "start" ? `<span class="index-bar"><span style="width:${Math.min(100, (it.index / (o.maxIndex || it.index)) * 100)}%"></span></span>` : ""}
-          <div class="muted small">${compact(it.favorites)} fav. vs ${compact(it.typical)} typical</div>
-        </div>`;
-    } else if (v === "launch") {
-      const win = (w) => {
-        const x = it.windows[w];
-        return x
-          ? `<div class="ic-win${w === o.window ? " on" : ""}" data-win="${it.id}:${w}"><span class="ic-wl">${w}h</span><b>${compact(x.favorites)}</b>${indexChip(x.index)}</div>`
-          : `<div class="ic-win empty${w === o.window ? " on" : ""}" data-tip="Not ${w} hours on sale yet"><span class="ic-wl">${w}h</span><b>—</b><span class="ix none">&nbsp;</span></div>`;
-      };
-      metrics = `<div class="ic-wins">${win(6)}${win(12)}${win(24)}</div>
-        <div class="ic-foot muted small"><span>Now ${int(it.favorites)}</span>${indexChip(it.index)}</div>`;
-    } else if (v === "gainer") {
-      const before = it.favorites - it.gain24;
-      metrics = `<div class="ic-metric">
-          <div class="ic-big"><b class="gain">+${int(it.gain24)}</b><span class="muted small">in 24h</span></div>
-          <span class="index-bar"><span style="width:${(it.gain24 / (o.maxGain || it.gain24)) * 100}%"></span></span>
-          <div class="muted small">${compact(it.favorites)} total · ${before > 0 ? signedPct(it.gain24 / before, it.gain24 / before < 0.1 ? 1 : 0) : "new"}</div>
-        </div>`;
-    } else if (v === "theme") {
-      metrics = `<div class="ic-foot"><span><b>+${int(it.gain24)}</b> <span class="muted small">24h</span></span>${it.isNew ? indexChip(it.index) : '<span class="muted small">' + compact(it.favorites) + " total</span>"}</div>`;
-    }
+  /* Item card: image, name, creator, price and current favorites. The whole card opens the item panel. */
+  const itemCard = (it) => {
     const h = hash(it.name) % 360;
-    return `<a class="item-card ${v}" href="#" data-item="${it.id}" aria-label="${esc(it.name)} by ${esc(it.creator)}">
+    return `<a class="item-card" href="#" data-item="${it.id}" aria-label="${esc(it.name)} by ${esc(it.creator)}">
       <div class="ic-thumb" style="background:linear-gradient(135deg,hsl(${h} 60% 55%),hsl(${(h + 55) % 360} 55% 36%))">
         <span class="ic-initials" aria-hidden="true">${esc(initials(it.name))}</span>
-        ${o.rank ? `<span class="ic-rank${o.rank === 1 ? " first" : ""}">${o.rank}</span>` : ""}
-        ${tags ? `<span class="ic-tags">${tags}</span>` : ""}
       </div>
       <div class="ic-body">
         <div class="ic-name">${esc(it.name)}</div>
-        <div class="ic-sub muted small">${esc(it.creator)} · ${it.category}</div>
-        <div class="ic-price small"><span class="robux">R$</span> ${it.price}<span class="muted"> · ${age(it.hours)} on sale</span></div>
-        ${metrics}
+        <div class="ic-sub muted small">by ${esc(it.creator)}</div>
+        <div class="ic-row">
+          <span class="ic-price"><span class="robux">R$</span> ${int(it.price)}</span>
+          <span class="ic-fav" title="${int(it.favorites)} favorites">${stroke(ICON.heart)} ${compact(it.favorites)}</span>
+        </div>
       </div>
     </a>`;
   };
@@ -571,7 +540,7 @@
         <section class="card" aria-labelledby="best-starts-title">
           <div class="card-head">
             <div><h2 class="card-title" id="best-starts-title">Strongest starts</h2>
-              <p class="card-sub">Start index = favorites ÷ the typical (median) new item in the same category, same time on sale</p></div>
+              <p class="card-sub">Ranked by start index: favorites ÷ the typical (median) new item in the same category, same time on sale</p></div>
             <a class="link" href="#/catalog/launches">All launches</a>
           </div>
           ${cardGrid(top8.map((g, i) => itemCard(g, { variant: "start", rank: i + 1, maxIndex })), "compact")}
@@ -688,7 +657,7 @@
         </div>
         <section class="card flush">
           <div class="card-head pad"><div><h2 class="card-title">New Launches</h2>
-            <p class="card-sub">Items put on sale in the last 7 days · favorites at 6, 12 and 24 hours on sale, with the multiple of a typical new item at the same point · sorted by the ${w}h multiple</p></div>
+            <p class="card-sub">Items put on sale in the last 7 days, sorted by favorites at ${w} hours on sale compared with a typical new item at the same point. Click an item for its full curve.</p></div>
             <span class="chip">${rows.length} item${rows.length === 1 ? "" : "s"}</span></div>
           ${rows.length ? `<div class="pad-x">${cardGrid(rows.map((it) => itemCard(it, { variant: "launch", window: w })))}</div>` : empty(emptyMsg)}
         </section>`;
@@ -705,7 +674,7 @@
       </div>
       <section class="card flush">
         <div class="card-head pad"><div><h2 class="card-title">24h Gainers</h2>
-          <p class="card-sub">Items with the most new favorites in the last 24 hours, new and old</p></div>
+          <p class="card-sub">Items with the most new favorites in the last 24 hours, new and old, most first</p></div>
           <span class="chip">Top ${rows.length}</span></div>
         ${rows.length ? `<div class="pad-x">${cardGrid(rows.map((it, i) => itemCard(it, { variant: "gainer", rank: i + 1, maxGain, showNew: true })))}</div>` : empty("No items match these filters.")}
       </section>`;
