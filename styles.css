@@ -469,3 +469,24 @@ button { font: inherit; }
   .thumb { width: 72px; height: 34px; }
 }
 .stat-note { display: block; font-size: 0.7rem; margin-top: 1px; }
+
+/* Grouped sidebar navigation */
+.nav-groups { display: flex; flex-direction: column; padding-top: 4px; }
+.nav-group + .nav-group { margin-top: 4px; }
+.nav-group .nav-list { padding: 2px 0 6px; }
+.nav-group-label {
+  padding: 10px 22px 2px; height: 30px;
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-2); white-space: nowrap;
+}
+.nav-group-label .nav-text { transform: none; font-size: inherit; font-weight: inherit; }
+.nav-icon svg { fill: none; }
+.nav-item.small .nav-icon svg { fill: currentColor; }
+.nav-group .nav-item { min-height: 40px; }
+@media (min-width: 900px) {
+  /* When collapsed, keep the label's height so icons don't jump; show a short divider instead. */
+  .sidebar-collapsed .sidebar:not(:hover) .nav-group-label { position: relative; }
+  .sidebar-collapsed .sidebar:not(:hover) .nav-group-label::after {
+    content: ""; position: absolute; left: 22px; right: 22px; top: 18px; border-top: 1px solid var(--divider);
+  }
+}

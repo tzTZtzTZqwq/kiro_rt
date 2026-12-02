@@ -21,25 +21,54 @@
   const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 
   /* ---------- Sidebar navigation ---------- */
-  const NAV_MAIN = [
-    ["home", "Dashboard", "#", true],
-    ["analytics", "Steam Analytics", "#"],
-    ["games", "Items List", "#"],
-    ["publishers", "Publishers List", "#"],
-    ["tags", "Genres and Tags", "#"],
-    ["years", "Years", "#"],
+  const NAV_ICONS = {
+    overview: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
+    catalog: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+    trends: "M3 17l6-6 4 4 8-8M15 7h6v6",
+    creators: "M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M22 20v-1.5a4 4 0 0 0-3-3.85M16 4.15a3.5 3.5 0 0 1 0 6.7",
+    alerts: "M18 16v-5a6 6 0 0 0-12 0v5l-2 2h16zM10 21a2 2 0 0 0 4 0",
+    signal: "M22 12h-4l-3 8-6-16-3 8H2",
+    category: "M12 3v9h9A9 9 0 1 1 12 3zM15 2.5A9 9 0 0 1 21.5 9H15z",
+    timing: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+    visual: "M20 11V5H4v14h7M4 15l4-4 3 3M16.5 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18.7 19.2 21 21.5",
+    planner: "M3 6h18v15H3zM3 10h18M8 3v5M16 3v5M9 15.5l2 2 4-4",
+    account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+  };
+  const navIcon = (name) =>
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${NAV_ICONS[name]}"/></svg>`;
+  // [group, [[icon, label, href, selected?], ...]]
+  const NAV = [
+    ["Workspace", [
+      ["overview", "Overview", "#", true],
+      ["catalog", "Catalog", "#"],
+      ["trends", "Market Trends", "#"],
+      ["creators", "Creators", "#"],
+      ["alerts", "Alerts", "#"],
+    ]],
+    ["Research", [
+      ["signal", "Signal Performance", "#"],
+      ["category", "Category Insights", "#"],
+      ["timing", "Launch Timing", "#"],
+      ["visual", "Visual Search", "#"],
+    ]],
+    ["Tools", [
+      ["planner", "Launch Planner", "#"],
+    ]],
+    ["Account", [
+      ["account", "Account", "#"],
+    ]],
   ];
-  const NAV_SECONDARY = [
-    ["blog", "Blog", "#"],
-    ["about", "About", "#"],
-    ["pricing", "Pricing", "#"],
-  ];
-  const navHtml = (items) => items.map(([icon, label, href, selected]) => `
-    <li><a class="nav-item${selected ? " selected" : ""}" href="${href}"${selected ? ' aria-current="page"' : ""}>
-      <span class="nav-icon">${svg(icon)}</span><span class="nav-text">${label}</span>
-    </a></li>`).join("");
-  $("#navMain").innerHTML = navHtml(NAV_MAIN);
-  $("#navSecondary").innerHTML = navHtml(NAV_SECONDARY);
+  $("#nav").innerHTML = NAV.map(([group, items]) => {
+    const id = "nav-" + group.toLowerCase();
+    return `<div class="nav-group" role="group" aria-labelledby="${id}">
+      <div class="nav-group-label" id="${id}"><span class="nav-text">${group}</span></div>
+      <ul class="nav-list">${items.map(([icon, label, href, selected]) => `
+        <li><a class="nav-item${selected ? " selected" : ""}" href="${href}"${selected ? ' aria-current="page"' : ""} title="${label}">
+          <span class="nav-icon">${navIcon(icon)}</span><span class="nav-text">${label}</span>
+        </a></li>`).join("")}
+      </ul>
+    </div>`;
+  }).join("");
 
   /* ---------- Formatting helpers ---------- */
   const D = window.DATA;
