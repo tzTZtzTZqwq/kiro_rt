@@ -937,3 +937,39 @@ button.btn-outlined:hover { background-color: rgba(var(--primary-ch) / 0.06); }
   .item-grid.drawer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .drawer-avatar { left: 16px; }
 }
+
+/* =====================================================================
+   Visual Search
+   ===================================================================== */
+.vs-picker { display: flex; flex-direction: column; gap: 4px; }
+.vs-drop {
+  display: flex; align-items: center; gap: 18px; padding: 18px; cursor: pointer;
+  border: 2px dashed rgba(var(--primary-ch) / 0.4); border-radius: 10px; background: rgba(var(--primary-ch) / 0.03);
+  transition: background 150ms, border-color 150ms;
+}
+.vs-drop:hover, .vs-drop:focus-visible, .vs-drop.over { border-color: var(--primary); background: rgba(var(--primary-ch) / 0.08); outline: none; }
+.vs-drop.busy { opacity: 0.6; pointer-events: none; }
+.vs-drop-icon { flex: none; width: 64px; height: 64px; border-radius: 12px; display: grid; place-items: center; color: var(--primary); background: rgba(var(--primary-ch) / 0.1); }
+.vs-drop-icon svg { width: 32px; height: 32px; }
+.vs-drop-text { display: flex; flex-direction: column; gap: 2px; }
+.vs-drop-text b { font-size: 1.05rem; color: var(--primary); }
+.vs-preview-img { flex: none; width: 96px; height: 96px; border-radius: 10px; object-fit: cover; background: var(--head-bg); box-shadow: var(--shadow-1); }
+.vs-preview-img.thumb-like { display: grid; place-items: center; }
+.vs-preview-img .ic-initials { font-size: 1.6rem; }
+.vs-samples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.vs-sample {
+  width: 40px; height: 40px; border: 2px solid transparent; border-radius: 8px; cursor: pointer;
+  color: rgba(255, 255, 255, 0.95); font: 700 0.7rem var(--font); box-shadow: var(--shadow-1); transition: transform 120ms;
+}
+.vs-sample:hover { transform: translateY(-1px); }
+.vs-sample.on { border-color: var(--primary); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--primary); }
+.vs-tools { display: flex; align-items: center; gap: 8px; flex: none; }
+.vs-swatches { display: inline-flex; gap: 3px; vertical-align: -2px; margin-left: 2px; }
+.vs-swatches i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1) inset; }
+.vs-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 0 28px; color: var(--text-2); }
+.vs-empty svg { width: 40px; height: 40px; opacity: 0.6; }
+.drawer-foot .btn-text svg { width: 16px; height: 16px; }
+@media (max-width: 599.95px) {
+  .vs-drop { flex-direction: column; text-align: center; gap: 10px; }
+  .card-head.pad { flex-wrap: wrap; }
+}

@@ -514,7 +514,8 @@
         <button class="btn ${following ? "btn-outlined" : "btn-contained"}" type="button" data-follow-item="${it.id}" aria-pressed="${following}">
           <span class="btn-icon">${stroke(following ? ICON.check : ICON.bell)}</span>${following ? "Following item" : "Follow item"}
         </button>
-        ${c && !owned ? followCreatorBtn(c, false) : ""}`,
+        ${c && !owned ? followCreatorBtn(c, false) : ""}
+        <a class="btn btn-text" href="#/visual-search?like=${it.id}">${stroke(NAV_ICONS.visual, 1.8)} Find similar</a>`,
       after: () => renderChart($("#modalCurve"), ch.cfg),
     };
   };
@@ -1168,6 +1169,182 @@
     const t = e.target.closest("[data-toggle-read]");
     if (t) { toggle(S.readAlerts, t.dataset.toggleRead); refresh(); }
   }, true);
+
+  /* ---------------- Visual Search ----------------
+     Prototype matching: compares color and tone (a hue histogram plus saturation, brightness and
+     how much of the image is grey) between the picked image and each item's thumbnail. Runs fully in
+     the browser; the picked image is never uploaded. A real version would use an image-embedding model. */
+  const VS = { query: null, category: "all", error: "", fromParam: null, busy: false };
+  const VS_MAX_BYTES = 10 * 1024 * 1024;
+  const VS_RESULTS = 12;
+  const thumbStops = (name) => {
+    const h = hash(name) % 360;
+    return [`hsl(${h}, 60%, 55%)`, `hsl(${(h + 55) % 360}, 55%, 36%)`];
+  };
+  // Draws an image (or an item's thumbnail gradient) to a small canvas and returns colour features.
+  const featureCanvas = document.createElement("canvas");
+  featureCanvas.width = featureCanvas.height = 40;
+  const fctx = featureCanvas.getContext("2d", { willReadFrequently: true });
+  const extractFeatures = () => {
+    const { data } = fctx.getImageData(0, 0, 40, 40);
+    const bins = new Array(18).fill(0);
+    let n = 0, sSum = 0, vSum = 0, grey = 0, wSum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 128) continue; // ignore transparent background
+      const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+      const v = max, s = max ? d / max : 0;
+      let h = 0;
+      if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h = (h * 60 + 360) % 360;
+      n++; sSum += s; vSum += v;
+      const w = s * v;
+      if (w < 0.08) { grey++; continue; }
+      bins[Math.floor(h / 20) % 18] += w; wSum += w;
+    }
+    if (!n) return null;
+    // Normalise, then blur across neighbouring hues so close colours still match.
+    const norm = bins.map((x) => (wSum ? x / wSum : 0));
+    const smooth = norm.map((x, i) => 0.5 * x + 0.25 * (norm[(i + 17) % 18] + norm[(i + 1) % 18]));
+    return { bins: smooth, sat: sSum / n, val: vSum / n, grey: grey / n };
+  };
+  const itemFeatureCache = new Map();
+  const itemFeatures = (it) => {
+    if (!itemFeatureCache.has(it.id)) {
+      const [a, b] = thumbStops(it.name);
+      const g = fctx.createLinearGradient(0, 0, 40, 40); // 135deg, like the card thumbnails
+      g.addColorStop(0, a); g.addColorStop(1, b);
+      fctx.clearRect(0, 0, 40, 40);
+      fctx.fillStyle = g; fctx.fillRect(0, 0, 40, 40);
+      itemFeatureCache.set(it.id, extractFeatures());
+    }
+    return itemFeatureCache.get(it.id);
+  };
+  const imageFeatures = (img) => {
+    // Centre-crop to a square so wide images aren't squashed.
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
+    fctx.clearRect(0, 0, 40, 40);
+    fctx.drawImage(img, sx, sy, side, side, 0, 0, 40, 40);
+    return extractFeatures();
+  };
+  const similarity = (a, b) => {
+    let inter = 0;
+    for (let i = 0; i < 18; i++) inter += Math.min(a.bins[i], b.bins[i]);
+    const tone = 1 - (Math.abs(a.val - b.val) + Math.abs(a.sat - b.sat) + Math.abs(a.grey - b.grey)) / 3;
+    return 0.7 * inter + 0.3 * tone;
+  };
+  // Up to 3 dominant colours of the query, for the "colors found" swatches.
+  const dominantColors = (f) => f.bins.map((w, i) => [w, i]).filter(([w]) => w > 0.12).sort((x, y) => y[0] - x[0]).slice(0, 3)
+    .map(([, i]) => `hsl(${i * 20 + 10}, ${Math.round(40 + f.sat * 50)}%, ${Math.round(30 + f.val * 35)}%)`);
+
+  const setQueryFromFile = (file) => {
+    VS.error = "";
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { VS.error = "That file isn't an image. Choose a PNG, JPG, WebP or GIF."; return refresh(); }
+    if (file.size > VS_MAX_BYTES) { VS.error = `That image is ${(file.size / 1048576).toFixed(1)} MB. The limit is 10 MB.`; return refresh(); }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    VS.busy = true; refresh();
+    img.onload = () => {
+      const f = imageFeatures(img);
+      VS.busy = false;
+      if (!f) { URL.revokeObjectURL(url); VS.error = "That image is fully transparent, so there are no colors to match."; return refresh(); }
+      if (VS.query && VS.query.url) URL.revokeObjectURL(VS.query.url);
+      VS.query = { kind: "file", url, label: file.name || "Pasted image", features: f };
+      refresh();
+    };
+    img.onerror = () => { VS.busy = false; URL.revokeObjectURL(url); VS.error = "This image couldn't be read. Try a different file."; refresh(); };
+    img.src = url;
+  };
+  const setQueryFromItem = (id) => {
+    const it = itemById.get(+id);
+    if (!it) return;
+    if (VS.query && VS.query.url) URL.revokeObjectURL(VS.query.url);
+    VS.error = "";
+    VS.query = { kind: "item", id: it.id, label: it.name, features: itemFeatures(it) };
+  };
+
+  views["visual-search"] = (tab, params) => {
+    if (params.like && VS.fromParam !== params.like) { VS.fromParam = params.like; setQueryFromItem(params.like); }
+    const q = VS.query;
+    const samples = byIndex.slice(0, 6);
+    const preview = !q ? "" : q.kind === "file"
+      ? `<img class="vs-preview-img" src="${q.url}" alt="Your search image">`
+      : `<div class="vs-preview-img thumb-like" style="background:linear-gradient(135deg,${thumbStops(q.label).join(",")})"><span class="ic-initials">${esc(initials(q.label))}</span></div>`;
+    let results = [];
+    if (q) {
+      results = items
+        .filter((it) => !(q.kind === "item" && it.id === q.id) && (VS.category === "all" || it.category === VS.category))
+        .map((it) => ({ it, score: similarity(q.features, itemFeatures(it)) }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, VS_RESULTS);
+    }
+    const swatches = q ? dominantColors(q.features) : [];
+    return `
+      ${pageHead("Visual Search", "Pick an image to find UGC items that look similar.")}
+      <p class="demo-note">${stroke(ICON.bulb)}<span>Prototype: matching compares color and tone only, against sample items. Your image stays in your browser and is never uploaded.</span></p>
+      <section class="card vs-picker" aria-labelledby="vs-pick-title">
+        <div class="vs-drop${VS.busy ? " busy" : ""}" id="vsDrop" tabindex="0" role="button" aria-describedby="vs-pick-help">
+          <input type="file" id="vsFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+          ${q ? preview : `<span class="vs-drop-icon">${stroke(NAV_ICONS.visual, 1.6)}</span>`}
+          <div class="vs-drop-text">
+            <b id="vs-pick-title">${VS.busy ? "Reading image…" : q ? "Choose another image" : "Choose an image"}</b>
+            <span class="muted small" id="vs-pick-help">Click, drop a file here, or paste with Ctrl/Cmd + V · PNG, JPG, WebP or GIF up to 10 MB</span>
+          </div>
+        </div>
+        <p class="form-error" role="alert">${esc(VS.error)}</p>
+        <div class="vs-samples">
+          <span class="muted small">Or search with an item:</span>
+          ${samples.map((it) => `<button type="button" class="vs-sample${q && q.kind === "item" && q.id === it.id ? " on" : ""}" data-vs-item="${it.id}" title="${esc(it.name)}" aria-label="Search with ${esc(it.name)}" style="background:linear-gradient(135deg,${thumbStops(it.name).join(",")})">${esc(initials(it.name))}</button>`).join("")}
+        </div>
+      </section>
+      <section class="card flush" aria-labelledby="vs-results-title" aria-live="polite">
+        <div class="card-head pad">
+          <div>
+            <h2 class="card-title" id="vs-results-title">${q ? "Similar items" : "Results"}</h2>
+            <p class="card-sub">${q
+              ? `Looking like <b>${esc(q.label)}</b> · closest matches first${swatches.length ? ` · colors found <span class="vs-swatches">${swatches.map((c) => `<i style="background:${c}"></i>`).join("")}</span>` : ""}`
+              : "Choose an image above to see the closest-looking items here."}</p>
+          </div>
+          <div class="vs-tools">
+            ${select("vsCategory", categoryOptions, VS.category, "Category")}
+            ${q ? `<button class="btn btn-text small" type="button" id="vsClear">Clear</button>` : ""}
+          </div>
+        </div>
+        <div class="pad-x">
+          ${!q ? `<div class="vs-empty">${stroke(NAV_ICONS.visual, 1.4)}<span>No image chosen yet</span></div>`
+            : results.length ? cardGrid(results.map(({ it }) => itemCard(it)))
+            : empty("No items in this category. Try All categories.")}
+        </div>
+      </section>`;
+  };
+  views["visual-search"].after = () => {
+    const drop = $("#vsDrop"), file = $("#vsFile");
+    drop.addEventListener("click", () => file.click());
+    drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } });
+    file.addEventListener("change", () => setQueryFromFile(file.files[0]));
+    ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave", "dragend"].forEach((t) => drop.addEventListener(t, () => drop.classList.remove("over")));
+    drop.addEventListener("drop", (e) => {
+      e.preventDefault(); drop.classList.remove("over");
+      setQueryFromFile(e.dataTransfer && e.dataTransfer.files[0]);
+    });
+    $$("[data-vs-item]").forEach((b) => b.addEventListener("click", () => { setQueryFromItem(b.dataset.vsItem); refresh(); }));
+    bindControls({ vsCategory: (v) => { VS.category = v; } });
+    const clear = $("#vsClear");
+    if (clear) clear.addEventListener("click", () => {
+      if (VS.query && VS.query.url) URL.revokeObjectURL(VS.query.url);
+      VS.query = null; VS.error = "";
+      if (location.hash.includes("?")) location.hash = "#/visual-search"; else refresh();
+    });
+  };
+  // Paste an image anywhere while on Visual Search.
+  document.addEventListener("paste", (e) => {
+    if (current.page !== "visual-search" || !e.clipboardData) return;
+    const f = [...e.clipboardData.files].find((x) => /^image\//.test(x.type));
+    if (f) { e.preventDefault(); setQueryFromFile(f); }
+  });
 
   /* ---------------- Pages that aren't built yet ---------------- */
   views.placeholder = (page) => `
