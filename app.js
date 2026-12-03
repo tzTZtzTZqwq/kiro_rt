@@ -906,11 +906,18 @@
         <p class="caption muted section-note">New-item favorites over the last 3 days. A theme stands out when favorites are growing fast and each new item draws more favorites than average (${int(avgPerItem)} per item). Click a theme to see its items.</p>
         <div class="radar-grid">
           ${list.map((t, i) => {
-            const max = Math.max(...t.daily), hot = t.growth >= 0.3 && t.perItem >= avgPerItem;
+            const hot = t.growth >= 0.3 && t.perItem >= avgPerItem;
+            // Four representative items: the theme's biggest favorite gainers in the last 24 hours.
+            const reps = t.items.slice().sort((x, y) => y.gain24 - x.gain24).slice(0, 4);
             return `<a class="card theme-card" href="#" data-theme="${t.slug}" aria-label="${esc(t.name)}, ${pct(t.growth, 0)} favorites growth">
               <div class="theme-top"><span class="pulse-rank">${i + 1}</span><span class="theme-name">${esc(t.name)}</span>${hot ? '<span class="chip small hot">Standout</span>' : ""}</div>
               <div class="theme-growth"><span class="delta ${t.growth >= 0 ? "up" : "down"}">${tri(t.growth >= 0)} ${pct(Math.abs(t.growth), 0)}</span><span class="muted small">favorites, 3 days</span></div>
-              <div class="theme-bars">${t.daily.map((v) => `<span style="height:${Math.max(10, (v / max) * 100)}%"></span>`).join("")}</div>
+              <div class="theme-thumbs" aria-hidden="true">${[0, 1, 2, 3].map((k) => {
+                const it = reps[k];
+                return it
+                  ? `<span class="theme-thumb" style="${heroBg(it.name)}" title="${esc(it.name)}">${esc(initials(it.name))}</span>`
+                  : `<span class="theme-thumb empty"></span>`;
+              }).join("")}</div>
               <div class="theme-stats muted small"><span>${int(t.releases)} new items</span><span>${int(t.perItem)} fav./item</span></div>
             </a>`;
           }).join("")}

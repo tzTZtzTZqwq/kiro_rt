@@ -84,6 +84,16 @@ window.DATA = (() => {
     [204, "Chrome Battle Visor", "NeonForge", "Face", 95, 310000, 5200, 51000, 60],
     [205, "Y2K Butterfly Clips", "GlitterBlox", "Hair", 150, 480000, 4100, 97000, 35],
     [206, "Oversized Denim Jacket", "ThreadLab", "Shirts", 330, 820000, 3600, 240000, 5],
+    [207, "Bear Ear Beanie", "LunaStitch", "Hats", 40, 96000, 1450, 18000, 45],
+    [208, "Shaggy Mullet", "HairByKai", "Hair", 60, 154000, 1380, 31000, 55],
+    [209, "Wolf Cut (Silver)", "Starfall Wear", "Hair", 25, 61000, 1240, 12500, 60],
+    [210, "Chunky Star Choker", "GlitterBlox", "Neck", 80, 72000, 980, 15000, 30],
+    [211, "Bunny Buns", "Purrfect", "Hair", 45, 88000, 1310, 17000, 50],
+    [212, "Twin Tails (Pink)", "LunaStitch", "Hair", 120, 205000, 1120, 44000, 55],
+    [213, "Velvet Royal Cape", "Royal Thread", "Back", 70, 54000, 760, 8200, 90],
+    [214, "Dino Backpack", "Pondering Co.", "Back", 150, 310000, 1420, 52000, 45],
+    [215, "Bear Plush Backpack", "MochiMade", "Back", 35, 47000, 1180, 9100, 55],
+    [216, "Strawberry Mini Bag", "Purrfect", "Back", 20, 26000, 870, 5200, 40],
   ];
 
   // Cumulative favorites at the end of each full day on sale, where we have exact numbers.
@@ -126,19 +136,19 @@ window.DATA = (() => {
   //  releases – new items in the theme over the last 3 days
   //  week     – [previous 7 days, last 7 days] for new listings and favorites on new items
   const themes = [
-    { name: "Cute animal hoods", itemIds: [101, 116, 201], releases: 412, daily: [182000, 236000, 301000],
+    { name: "Cute animal hoods", itemIds: [101, 116, 201, 207], releases: 412, daily: [182000, 236000, 301000],
       week: { releases: [700, 860], favorites: [1210000, 1860000] } },
-    { name: "Messy short hair", itemIds: [102, 202], releases: 655, daily: [210000, 251000, 290000],
+    { name: "Messy short hair", itemIds: [102, 202, 208, 209], releases: 655, daily: [210000, 251000, 290000],
       week: { releases: [1180, 1420], favorites: [1520000, 1790000] } },
-    { name: "Y2K accessories", itemIds: [103, 111, 205], releases: 298, daily: [96000, 112000, 128000],
+    { name: "Y2K accessories", itemIds: [103, 111, 205, 210], releases: 298, daily: [96000, 112000, 128000],
       week: { releases: [540, 610], favorites: [640000, 812000] } },
     { name: "Angelic wings", itemIds: [107, 117, 121, 203], releases: 264, daily: [70500, 79000, 91200],
       week: { releases: [460, 480], favorites: [455000, 566000] } },
-    { name: "Kawaii hairstyles", itemIds: [109, 118], releases: 310, daily: [64000, 73500, 80100],
+    { name: "Kawaii hairstyles", itemIds: [109, 118, 211, 212], releases: 310, daily: [64000, 73500, 80100],
       week: { releases: [500, 515], favorites: [402000, 470000] } },
-    { name: "Royal & regal", itemIds: [114, 119, 110], releases: 150, daily: [30500, 33800, 36900],
+    { name: "Royal & regal", itemIds: [114, 119, 110, 213], releases: 150, daily: [30500, 33800, 36900],
       week: { releases: [260, 250], favorites: [205000, 232000] } },
-    { name: "Mini backpacks", itemIds: [104], releases: 241, daily: [61000, 66000, 73000],
+    { name: "Mini backpacks", itemIds: [104, 214, 215, 216], releases: 241, daily: [61000, 66000, 73000],
       week: { releases: [420, 470], favorites: [390000, 446000] } },
     { name: "Cyber mecha", itemIds: [105, 112, 122, 204], releases: 187, daily: [88000, 90500, 93800],
       week: { releases: [300, 390], favorites: [560000, 602000] } },

@@ -973,3 +973,13 @@ button.btn-outlined:hover { background-color: rgba(var(--primary-ch) / 0.06); }
   .vs-drop { flex-direction: column; text-align: center; gap: 10px; }
   .card-head.pad { flex-wrap: wrap; }
 }
+
+/* Live Radar: four representative item thumbnails per theme */
+.theme-thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.theme-thumb {
+  position: relative; aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden;
+  display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; color: rgba(255, 255, 255, 0.95);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06) inset;
+}
+.theme-thumb::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.28), transparent 60%); }
+.theme-thumb.empty { background: var(--head-bg); box-shadow: none; }
