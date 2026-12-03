@@ -47,6 +47,35 @@
   const THEME_ICONS = {"moon": "M9.37 5.51c-.18.64-.27 1.31-.27 1.99 0 4.08 3.32 7.4 7.4 7.4.68 0 1.35-.09 1.99-.27C17.45 17.19 14.93 19 12 19c-3.86 0-7-3.14-7-7 0-2.93 1.81-5.45 4.37-6.49M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1", "sun": "M12 9c1.65 0 3 1.35 3 3s-1.35 3-3 3-3-1.35-3-3 1.35-3 3-3m0-2c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5M2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1m18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1M11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1m0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1M5.99 4.58c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41zm12.37 12.37c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0 .39-.39.39-1.03 0-1.41zm1.06-10.96c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0zM7.05 18.36c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0z"};
   const fillIcon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const stroke = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  /* ---------- Motion ----------
+     Animations run on navigation (new page, drawer open/forward/back) and on filter changes,
+     never on re-renders caused by clicks like Follow, so nothing replays unexpectedly. */
+  const motionOK = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let animateNext = false; // read by renderChart while a navigation render is in progress
+  // Give each element an index for staggered CSS delays.
+  const stagger = (els, cap = 18) => els.forEach((el, i) => el.style.setProperty("--i", Math.min(i, cap)));
+  // Restart a class-driven animation on an element.
+  const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  // Count a number up from 0, keeping its formatting ("9,860", "18.4M", "+11,100", "14×", "60 R$").
+  const countUp = (el, ms = 800) => {
+    if (el.children.length) return;
+    const text = el.textContent.trim();
+    const m = text.match(/^([+−-]?)(\d[\d,]*(?:\.\d+)?)([\s\S]*)$/);
+    if (!m) return;
+    const [, sign, num, rest] = m;
+    const target = parseFloat(num.replace(/,/g, ""));
+    if (!target) return;
+    const dec = (num.split(".")[1] || "").length, comma = num.includes(",");
+    const fmt = (v) => sign + (comma ? v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }) : v.toFixed(dec)) + rest;
+    const t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = k < 1 ? fmt(target * e) : text;
+      if (k < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    el.textContent = fmt(0);
+    requestAnimationFrame(step);
+  };
   const tri = (up) => `<svg class="tri" viewBox="0 0 10 10" aria-hidden="true"><path d="${up ? "M5 1.5 9.5 8.5H.5z" : "M5 8.5.5 1.5h9z"}"/></svg>`;
   const ICON = {
     spike: "M3 17l6-6 4 4 8-8M15 7h6v6",
@@ -293,11 +322,11 @@
     cfg.ticks.forEach((t) => { s += `<text class="axis" x="${x(t.x)}" y="${H - 6}" text-anchor="middle">${t.label}</text>`; });
     const pts = cfg.series.map((v, i) => (v == null ? null : [x(cfg.xs[i].x), y(v)])).filter(Boolean);
     if (cfg.fill !== false && pts.length > 1) {
-      s += `<path d="M${pts[0][0]} ${y(0)} ${pts.map((p) => `L${p[0]} ${p[1]}`).join(" ")} L${pts[pts.length - 1][0]} ${y(0)} Z" fill="url(#fill-${el.id})"/>`;
+      s += `<path d="M${pts[0][0]} ${y(0)} ${pts.map((p) => `L${p[0]} ${p[1]}`).join(" ")} L${pts[pts.length - 1][0]} ${y(0)} Z" fill="url(#fill-${el.id})" class="area"/>`;
     }
     s += `<path class="typical" d="${path(cfg.bench)}"/>`;
     if (pts.length) s += `<path class="actual" d="${path(cfg.series)}"/>`;
-    pts.forEach((p) => { s += `<circle class="pt" cx="${p[0]}" cy="${p[1]}" r="3.2"/>`; });
+    pts.forEach((p, i) => { s += `<circle class="pt" cx="${p[0]}" cy="${p[1]}" r="3.2" style="--n:${i}"/>`; });
     // Hover columns centred on each x.
     cfg.xs.forEach((p, i) => {
       const prev = i ? x(cfg.xs[i - 1].x) : x(0), next = i < cfg.xs.length - 1 ? x(cfg.xs[i + 1].x) : x(cfg.xMax);
@@ -305,6 +334,18 @@
       s += `<rect class="hit" data-i="${i}" x="${i ? left : pad.l}" y="${pad.t}" width="${Math.max((i < cfg.xs.length - 1 ? right : W - pad.r) - (i ? left : pad.l), 1)}" height="${ih}"/>`;
     });
     el.innerHTML = s + "</svg>";
+    if (animateNext) { // draw the line from left to right
+      el.firstElementChild.classList.add("animate");
+      const line = $(".actual", el);
+      if (line) {
+        const L = line.getTotalLength();
+        line.style.strokeDasharray = `${L} ${L}`;
+        line.style.strokeDashoffset = L;
+        line.getBoundingClientRect();
+        line.style.transition = "stroke-dashoffset 900ms cubic-bezier(.3,.7,.2,1)";
+        line.style.strokeDashoffset = "0";
+      }
+    }
     $$(".hit", el).forEach((r) => {
       const i = +r.dataset.i, a = cfg.series[i], b = cfg.bench[i];
       bindTip(r, () => `<b>${cfg.xs[i].tip}</b>` + (a != null
@@ -384,8 +425,11 @@
     ["Account", [["account", "Account", "account"]]],
   ];
   const NAV_LABEL = Object.fromEntries(NAV.flatMap(([, list]) => list.map(([, label, page]) => [page, label])));
+  let lastUnread = null;
   const renderNav = (page) => {
     const unread = unreadCount();
+    const badgeChanged = lastUnread !== null && unread !== lastUnread;
+    lastUnread = unread;
     $("#nav").innerHTML = NAV.map(([group, list]) => {
       const id = "nav-" + group.toLowerCase();
       return `<div class="nav-group" role="group" aria-labelledby="${id}">
@@ -394,7 +438,7 @@
           <li><a class="nav-item${key === page ? " selected" : ""}" href="#/${key}"${key === page ? ' aria-current="page"' : ""} title="${label}">
             <span class="nav-icon">${stroke(NAV_ICONS[icon], 1.8)}${key === "alerts" && unread ? '<span class="nav-dot" aria-hidden="true"></span>' : ""}</span>
             <span class="nav-text">${label}</span>
-            ${key === "alerts" && unread ? `<span class="nav-badge" aria-label="${unread} unread">${unread}</span>` : ""}
+            ${key === "alerts" && unread ? `<span class="nav-badge${badgeChanged ? " pop" : ""}" aria-label="${unread} unread">${unread}</span>` : ""}
           </a></li>`).join("")}
         </ul>
       </div>`;
@@ -439,13 +483,13 @@
     else stack = [entry];
     modal.hidden = false; // show first so charts can measure their real width
     lockScroll();
-    renderDrawer({ resetScroll: true });
+    renderDrawer({ resetScroll: true, anim: push && wasOpen ? "fwd" : wasOpen ? "fade" : "open" });
     requestAnimationFrame(() => { modal.classList.add("open"); if (!wasOpen) $(".modal-close", modal).focus(); });
   };
   const drawerBack = () => {
     if (stack.length < 2) return;
     stack.pop();
-    renderDrawer({ resetScroll: true });
+    renderDrawer({ resetScroll: true, anim: "back" });
     $(".drawer-back", modal).focus();
   };
   const closeDrawer = () => {
@@ -608,7 +652,7 @@
     };
   };
 
-  const renderDrawer = ({ resetScroll = false } = {}) => {
+  const renderDrawer = ({ resetScroll = false, anim = null } = {}) => {
     const e = top();
     if (!e) return;
     const obj = resolve(e);
@@ -629,7 +673,19 @@
     const foot = $(".drawer-foot", modal);
     foot.innerHTML = view.foot || "";
     foot.hidden = !view.foot;
+    const go = !!anim && motionOK();
+    body.classList.remove("anim", "slide-fwd", "slide-back", "fade-in");
+    animateNext = go;
     if (view.after) view.after();
+    animateNext = false;
+    if (go) {
+      stagger($$(".item-card", body));
+      body.classList.add("anim");
+      if (anim === "fwd") replay(body, "slide-fwd");
+      else if (anim === "back") replay(body, "slide-back");
+      else if (anim === "fade") replay(body, "fade-in");
+      $$(".drawer-stats .stat-value", body).forEach((el) => countUp(el, 650));
+    }
   };
 
   modal.addEventListener("click", (e) => {
@@ -884,12 +940,14 @@
     });
   };
   // Wire up [data-select] and [data-seg] controls; each handler updates state, then the view re-renders.
+  let reflowNext = false; // the next render re-animates item cards (after a filter change)
   const bindControls = (handlers) => {
-    $$("[data-select]").forEach((s) => s.addEventListener("change", () => { handlers[s.dataset.select]?.(s.value); refresh(); }));
+    $$("[data-select]").forEach((s) => s.addEventListener("change", () => { handlers[s.dataset.select]?.(s.value); reflowNext = true; refresh(); }));
     $$("[data-seg]").forEach((g) => g.addEventListener("click", (e) => {
       const b = e.target.closest("button[data-value]");
       if (!b) return;
       handlers[g.dataset.seg]?.(b.dataset.value);
+      reflowNext = true;
       refresh();
     }));
   };
@@ -915,7 +973,7 @@
               <div class="theme-thumbs" aria-hidden="true">${[0, 1, 2, 3].map((k) => {
                 const it = reps[k];
                 return it
-                  ? `<span class="theme-thumb" style="${heroBg(it.name)}" title="${esc(it.name)}">${esc(initials(it.name))}</span>`
+                  ? `<span class="theme-thumb" style="${heroBg(it.name)};--k:${k}" title="${esc(it.name)}">${esc(initials(it.name))}</span>`
                   : `<span class="theme-thumb empty"></span>`;
               }).join("")}</div>
               <div class="theme-stats muted small"><span>${int(t.releases)} new items</span><span>${int(t.perItem)} fav./item</span></div>
@@ -1259,6 +1317,7 @@
       if (!f) { URL.revokeObjectURL(url); VS.error = "That image is fully transparent, so there are no colors to match."; return refresh(); }
       if (VS.query && VS.query.url) URL.revokeObjectURL(VS.query.url);
       VS.query = { kind: "file", url, label: file.name || "Pasted image", features: f };
+      reflowNext = true;
       refresh();
     };
     img.onerror = () => { VS.busy = false; URL.revokeObjectURL(url); VS.error = "This image couldn't be read. Try a different file."; refresh(); };
@@ -1337,7 +1396,7 @@
       e.preventDefault(); drop.classList.remove("over");
       setQueryFromFile(e.dataTransfer && e.dataTransfer.files[0]);
     });
-    $$("[data-vs-item]").forEach((b) => b.addEventListener("click", () => { setQueryFromItem(b.dataset.vsItem); refresh(); }));
+    $$("[data-vs-item]").forEach((b) => b.addEventListener("click", () => { setQueryFromItem(b.dataset.vsItem); reflowNext = true; refresh(); }));
     bindControls({ vsCategory: (v) => { VS.category = v; } });
     const clear = $("#vsClear");
     if (clear) clear.addEventListener("click", () => {
@@ -1367,25 +1426,43 @@
     const params = Object.fromEntries(new URLSearchParams(query));
     return { page: page || "overview", tab, params };
   };
-  const render = (keepScroll) => {
+  const render = (keepScroll, animate = false) => {
     const { page, tab, params } = current;
     const view = views[page];
     const html = view ? view(tab, params) : views.placeholder(page);
     hideTip();
     const y = scrollY;
-    $("#view").innerHTML = html;
+    const viewEl = $("#view");
+    const go = motionOK();
+    viewEl.classList.remove("enter", "reflow");
+    viewEl.innerHTML = html;
     renderNav(page);
     document.title = `${NAV_LABEL[page] || "Gamalytic"} · Gamalytic`;
+    animateNext = animate && go;
     if (view && view.after) view.after(tab, params);
+    animateNext = false;
     if (keepScroll) scrollTo(0, y);
+    if (animate && go) {
+      stagger([...viewEl.children], 8);
+      [".kpi", ".item-card", ".theme-card", ".feed-item", ".creator-row", ".pulse-item", ".alert-item", ".sugg-list li"]
+        .forEach((sel) => stagger($$(sel, viewEl)));
+      viewEl.classList.add("enter");
+      $$(".kpi-value, .focus-stats .stat-value", viewEl).forEach((el) => countUp(el));
+    } else if (reflowNext && go) {
+      stagger($$(".item-card", viewEl));
+      viewEl.classList.add("reflow");
+    }
+    reflowNext = false;
   };
   // Re-render the page and, if open, the drawer (follow states etc. may have changed).
   const refresh = () => { render(true); if (stack.length) renderDrawer(); };
+  let firstRoute = true;
   const onRoute = () => {
     const next = parseHash();
-    const samePage = next.page === current.page && next.tab === current.tab;
+    const samePage = !firstRoute && next.page === current.page && next.tab === current.tab;
+    firstRoute = false;
     current = next;
-    render(samePage);
+    render(samePage, !samePage);
     if (!samePage) scrollTo(0, 0);
     setDrawer(false);
     closeDrawer();

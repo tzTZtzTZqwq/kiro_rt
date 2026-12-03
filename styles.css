@@ -983,3 +983,79 @@ button.btn-outlined:hover { background-color: rgba(var(--primary-ch) / 0.06); }
 }
 .theme-thumb::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.28), transparent 60%); }
 .theme-thumb.empty { background: var(--head-bg); box-shadow: none; }
+
+/* =====================================================================
+   Motion
+   Uses the individual translate/scale properties so animations compose with hover transforms,
+   and "backwards" fill so nothing is left overridden after an animation ends.
+   ===================================================================== */
+:root { --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Interaction feedback (always on; tiny and quick) */
+.btn { transition: background-color 250ms, box-shadow 250ms, border-color 250ms, transform 120ms; }
+.btn:active { transform: scale(0.97); }
+.segmented button { transition: background-color 150ms, color 150ms; }
+.theme-card { transition: transform 160ms var(--ease-out), box-shadow 160ms, border-color 160ms; }
+.theme-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-8); }
+.theme-thumb { transition: transform 160ms var(--ease-out); }
+.theme-card:hover .theme-thumb { transform: translateY(-2px); }
+.theme-card:hover .theme-thumb:nth-child(2) { transition-delay: 30ms; }
+.theme-card:hover .theme-thumb:nth-child(3) { transition-delay: 60ms; }
+.theme-card:hover .theme-thumb:nth-child(4) { transition-delay: 90ms; }
+.nav-item .nav-icon svg { transition: transform 160ms var(--ease-out); }
+.nav-item:hover .nav-icon svg { transform: scale(1.08); }
+.item-card .ic-thumb .ic-initials { transition: transform 200ms var(--ease-out); }
+.item-card:hover .ic-thumb .ic-initials { transform: scale(1.06); }
+.index-bar span, .cmp-fill, .gbar { transform-origin: left center; }
+.gbar.neg { transform-origin: right center; }
+.pulse-bars span, .day-fill, .theme-hero-bars span { transform-origin: center bottom; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes m-fade-up { from { opacity: 0; translate: 0 12px; } }
+  @keyframes m-fade { from { opacity: 0; } }
+  @keyframes m-pop { from { opacity: 0; scale: 0.6; } }
+  @keyframes m-grow-x { from { scale: 0 1; } }
+  @keyframes m-grow-y { from { scale: 1 0; } }
+  @keyframes m-slide-fwd { from { opacity: 0; translate: 32px 0; } }
+  @keyframes m-slide-back { from { opacity: 0; translate: -32px 0; } }
+  @keyframes m-drop { from { opacity: 0; translate: 0 -6px; } }
+  @keyframes m-badge { 40% { scale: 1.35; } }
+
+  /* Page entrance: sections first, then their contents in a cascade */
+  #view.enter > * { animation: m-fade-up 420ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 50ms); }
+  #view.enter :is(.kpi, .item-card, .theme-card, .feed-item, .creator-row, .pulse-item, .alert-item, .sugg-list li) {
+    animation: m-fade-up 380ms var(--ease-out) backwards; animation-delay: calc(120ms + var(--i, 0) * 30ms);
+  }
+  #view.enter .theme-thumb { animation: m-pop 300ms var(--ease-out) backwards; animation-delay: calc(220ms + var(--i, 0) * 30ms + var(--k, 0) * 45ms); }
+  #view.enter :is(.index-bar span, .gbar) { animation: m-grow-x 700ms var(--ease-out) backwards; animation-delay: 250ms; }
+  #view.enter .pulse-bars span { animation: m-grow-y 500ms var(--ease-out) backwards; animation-delay: calc(300ms + var(--i, 0) * 30ms); }
+  #view.enter .pulse-bars span:nth-child(2) { animation-delay: calc(360ms + var(--i, 0) * 30ms); }
+  #view.enter .pulse-bars span:nth-child(3) { animation-delay: calc(420ms + var(--i, 0) * 30ms); }
+
+  /* Filter changes: cards re-flow in quickly */
+  #view.reflow .item-card { animation: m-fade-up 300ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 18ms); }
+
+  /* Drawer content: slides with the direction you navigated */
+  .modal-body.slide-fwd > * { animation: m-slide-fwd 260ms var(--ease-out) backwards; }
+  .modal-body.slide-back > * { animation: m-slide-back 260ms var(--ease-out) backwards; }
+  .modal-body.fade-in > * { animation: m-fade 220ms ease-out backwards; }
+  .modal-body.anim .item-card { animation: m-fade-up 320ms var(--ease-out) backwards; animation-delay: calc(140ms + var(--i, 0) * 30ms); }
+  .modal-body.anim :is(.cmp-fill) { animation: m-grow-x 700ms var(--ease-out) backwards; animation-delay: 200ms; }
+  .modal-body.anim :is(.day-fill, .theme-hero-bars span) { animation: m-grow-y 600ms var(--ease-out) backwards; }
+  .modal-body.anim .day-bar:nth-child(2) .day-fill, .modal-body.anim .theme-hero-bars span:nth-child(2) { animation-delay: 80ms; }
+  .modal-body.anim .day-bar:nth-child(3) .day-fill, .modal-body.anim .theme-hero-bars span:nth-child(3) { animation-delay: 160ms; }
+  .modal-body.anim .drawer-hero .ic-initials, .modal-body.anim .drawer-avatar { animation: m-pop 360ms var(--ease-out) backwards; animation-delay: 120ms; }
+
+  /* Charts: the line draws itself (JS), the area and points follow */
+  .curve svg.animate .area { animation: m-fade 600ms ease-out backwards; animation-delay: 350ms; }
+  .curve svg.animate .typical { animation: m-fade 500ms ease-out backwards; }
+  .curve svg.animate .pt { animation: m-pop 260ms var(--ease-out) backwards; animation-delay: calc(200ms + var(--n, 0) * 90ms); transform-box: fill-box; transform-origin: center; }
+
+  /* Small things */
+  .search-popup.open { animation: m-drop 160ms ease-out; }
+  .nav-badge.pop { animation: m-badge 420ms var(--ease-out); }
+  .form-error:not(:empty) { animation: m-fade-up 200ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn:active, .theme-card:hover, .theme-card:hover .theme-thumb, .nav-item:hover .nav-icon svg, .item-card:hover .ic-thumb .ic-initials { transform: none; }
+}
