@@ -1,0 +1,81 @@
+/* Palette values taken from the original site's MUI theme (light + dark color schemes). */
+:root, .light {
+  color-scheme: light;
+  --primary: #1976d2;
+  --primary-dark: rgb(17, 82, 147);
+  --primary-ch: 25 118 210;
+  --brand: #e0b300;
+  --brand-text: #16181d;
+  --header: #252935;
+  --header-text: #ffffff;
+  --appbar-bg: var(--header);
+  --bg: #f6f7f9;
+  --paper: #ffffff;
+  --text: #202632;
+  --text-2: #667085;
+  --divider: #e3e7ed;
+  --hover: rgba(0, 0, 0, 0.04);
+  --selected-opacity: 0.08;
+  --head-bg: #f6f7f9;
+  --disabled: rgba(0, 0, 0, 0.26);
+  --sidebar-bg: var(--paper);
+  --green: #2e7d32;
+  --red: #d32f2f;
+  --orange: #ed6c02;
+  --shadow-1: 0px 2px 1px -1px rgba(0,0,0,0.2), 0px 1px 1px 0px rgba(0,0,0,0.14), 0px 1px 3px 0px rgba(0,0,0,0.12);
+  --shadow-8: 0px 5px 5px -3px rgba(0,0,0,0.2), 0px 8px 10px 1px rgba(0,0,0,0.14), 0px 3px 14px 2px rgba(0,0,0,0.12);
+}
+
+.dark {
+  color-scheme: dark;
+  --primary: #64b5f6;
+  --primary-dark: rgb(70, 126, 172);
+  --primary-ch: 100 181 246;
+  --header: #22252f;
+  --appbar-bg: #1b1e25;
+  --bg: #111318;
+  --paper: #1b1e25;
+  --text: #e6e8ec;
+  --text-2: #9aa3b2;
+  --divider: #2d323c;
+  --hover: rgba(255, 255, 255, 0.08);
+  --selected-opacity: 0.16;
+  --head-bg: #20232b;
+  --disabled: rgba(255, 255, 255, 0.3);
+  --sidebar-bg: color-mix(in srgb, #1b1e25 72%, transparent);
+  --green: #66bb6a;
+  --red: #f44336;
+  --orange: #ffa726;
+}
+
+:root {
+  --font: "Roboto Condensed", "Roboto Condensed Metric Fallback", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
+  --appbar-h: 64px;
+  --sidebar-w: 240px;
+  --sidebar-collapsed-w: 68px;
+  --radius: 8px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+body {
+  margin: 0;
+  color: var(--text);
+  background-color: var(--bg);
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.dark body {
+  background-image:
+    radial-gradient(ellipse 55% 45% at 10% 0%, color-mix(in srgb, var(--header) 75%, transparent), transparent 70%),
+    radial-gradient(ellipse 45% 35% at 55% 0%, rgba(224, 179, 0, 0.08), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 95% 5%, var(--header), transparent 70%);
+  background-attachment: fixed;
+}
+a { color: inherit; text-decoration: none; }
+svg { fill: currentColor; }
+button { font: inherit; }
+
+.app { display: flex; min-height: 100dvh; }
+.toolbar-spacer { min-height: var(--appbar-h); flex: none; }

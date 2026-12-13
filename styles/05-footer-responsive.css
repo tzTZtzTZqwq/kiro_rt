@@ -1,0 +1,30 @@
+/* ---------- Footer ---------- */
+.footer { margin: 0 24px; color: var(--text-2); }
+.footer-inner { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 0; text-align: center; }
+.social { display: flex; }
+.social .icon-btn svg { width: 20px; height: 20px; }
+.caption { font-size: 0.75rem; line-height: 1.66; }
+.footer-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.footer-links a:hover { text-decoration: underline; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 899.95px) {
+  .menu-btn { display: inline-flex; }
+  .auth { display: none; }
+  .appbar { gap: 8px; padding: 0 12px; }
+  .main { margin-left: 0; }
+  .sidebar { transform: translateX(-100%); z-index: 1202; box-shadow: none; background-color: var(--paper); }
+  .sidebar.open { transform: none; box-shadow: var(--shadow-8); }
+  .sidebar .toolbar-spacer { min-height: 56px; }
+  .backdrop.open { opacity: 1; pointer-events: auto; z-index: 1201; }
+  .nav-bottom { display: none; }
+}
+@media (max-width: 599.95px) {
+  .brand-name { display: none; }
+  .container { padding: 16px; }
+  .footer { margin: 0 16px; }
+  .h3 { font-size: 2.25rem; }
+  .table th, .table td { padding-left: 10px; padding-right: 10px; }
+  .thumb { width: 72px; height: 34px; }
+}
+.stat-note { display: block; font-size: 0.7rem; margin-top: 1px; }
