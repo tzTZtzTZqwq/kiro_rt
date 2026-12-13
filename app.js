@@ -23,7 +23,7 @@
   const times = (x) => (x >= 10 ? x.toFixed(0) : x.toFixed(1)) + "×";
   const md = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const ago = (iso) => {
-    const mins = Math.round((D.now - new Date(iso)) / 60000);
+    const mins = Math.round((new Date(D.now) - new Date(iso)) / 60000);
     if (mins < 60) return `${Math.max(mins, 1)} min ago`;
     const h = Math.round(mins / 60);
     if (h < 24) return `${h} hour${h === 1 ? "" : "s"} ago`;
@@ -37,7 +37,8 @@
     if (d < 365) return `${Math.round(d / 30)} mo`;
     return `${+(d / 365).toFixed(1)} yr`;
   };
-  const CAT_SINGULAR = { Hats: "hat", Hair: "hair item", Face: "face accessory", Neck: "neck accessory", Shoulder: "shoulder accessory", Back: "back accessory", Waist: "waist accessory", Shirts: "shirt", Pants: "pair of pants", Bundles: "bundle" };
+  const OUTCOME = { took_off: "Took off", did_ok: "Did OK", cold: "Cold start" };
+  const CAT_SINGULAR = { Hats: "hat", Hair: "hair item", Backgrounds: "background" };
   const catName = (c) => CAT_SINGULAR[c] || c.toLowerCase();
   const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
@@ -131,75 +132,77 @@
   const isOwnedItem = (item) => { const c = creatorOf(item); return !!c && has(S.ownedCreators, creatorKey(c)); };
   const isFollowedCreatorItem = (item) => { const c = creatorOf(item); return !!c && has(S.followedCreators, creatorKey(c)); };
 
-  const typicalAt = (cat, hours) => D.categories[cat].base * Math.pow(Math.max(hours, 0) / 24, 0.9);
-
-  // Cumulative favorites of a new item after h hours on sale.
+  /* ---------- Real launch data ----------
+     Favorites come straight from the readings in the demo pack; "typical" is the median launch in
+     the same category, which the pack only gives at 6, 12 and 24 hours, so there is no benchmark past 24h. */
+  const NOW = new Date(D.now);
+  const HOURS = 3600000;
+  const CHECKPOINTS = [6, 12, 24];
+  const typicalAt = (cat, h) => (CHECKPOINTS.includes(h) ? D.categories[cat].typical[h] : null);
+  // Favorites after h hours on sale: the latest reading at or before h (readings are step-wise).
   const favAt = (it, h) => {
-    if (h >= it.hours) return it.favorites;
-    if (h <= 0) return 0;
-    const shape = D.curveShape[it.id] ?? 1.1;
-    const early = 0.75 + (hash(it.name) % 30) / 100; // how front-loaded the first day is
-    if (it.hours <= 24) return Math.round(it.favorites * Math.pow(h / it.hours, 0.9));
-    const curve = D.curves[it.id];
-    const atDay = (d) => (curve && curve[d - 1] != null ? curve[d - 1] : it.favorites * Math.pow((d * 24) / it.hours, shape));
-    if (h <= 24) return Math.round(atDay(1) * Math.pow(h / 24, early));
-    if (curve) {
-      const d0 = Math.floor(h / 24), d1 = Math.min(d0 + 1, Math.ceil(it.hours / 24));
-      const v0 = atDay(d0), v1 = d1 * 24 >= it.hours ? it.favorites : atDay(d1);
-      const t0 = d0 * 24, t1 = Math.min(d1 * 24, it.hours);
-      return Math.round(v0 + ((v1 - v0) * (h - t0)) / (t1 - t0 || 1));
-    }
-    return Math.round(atDay(h / 24));
+    let v = 0;
+    for (const [t, f] of it.curve) { if (t <= h) v = f; else break; }
+    return v;
   };
-
-  const items = [];
-  D.newItems.forEach(([id, name, creator, category, hours, favorites, sales, price]) => {
-    const it = { id, name, creator, category, hours, favorites, sales, price, isNew: true };
-    it.typical = Math.round(typicalAt(category, hours));
-    it.index = favorites / typicalAt(category, hours);
-    it.gain24 = hours <= 24 ? favorites : favorites - favAt(it, hours - 24);
+  const items = D.items.map((r) => {
+    const hours = (NOW - new Date(r.released)) / HOURS;
+    const it = { ...r, hours, isNew: true };
+    it.favorites = favAt(it, hours);
+    it.gain24 = it.favorites - favAt(it, hours - 24);
     it.windows = {};
-    [6, 12, 24].forEach((w) => {
-      if (hours >= w) {
-        const f = favAt(it, w);
-        it.windows[w] = { favorites: f, typical: typicalAt(category, w), index: f / typicalAt(category, w) };
-      }
+    CHECKPOINTS.forEach((w) => {
+      const c = r.checkpoints[w];
+      if (c && c.favorites != null && c.vs != null && hours >= w) it.windows[w] = { favorites: c.favorites, typical: typicalAt(r.category, w), index: c.vs };
     });
-    items.push(it);
-  });
-  D.establishedItems.forEach(([id, name, creator, category, days, favorites, gain24, sales, price]) => {
-    items.push({ id, name, creator, category, hours: days * 24, favorites, gain24, sales, price, isNew: false });
+    const at = it.windows[24];
+    it.index = at ? at.index : 0;          // start index = multiple of a typical launch at 24 hours
+    it.typical = at ? at.typical : null;
+    it.fav24 = at ? at.favorites : null;
+    return it;
   });
   const itemById = new Map(items.map((i) => [i.id, i]));
-  const newItems = items.filter((i) => i.isNew);
+  const newItems = items;
   const byIndex = newItems.slice().sort((a, b) => b.index - a.index);
 
-  // Daily favorites gained over the last 14 days for an established item (last value = last 24h).
-  const dailyGains = (it) => {
-    const h = hash(it.name), floor = 0.35 + (h % 30) / 100;
-    return Array.from({ length: 14 }, (_, i) => {
-      if (i === 13) return it.gain24;
-      const trend = floor + (1 - floor) * Math.pow(i / 13, 2);
-      return Math.round(it.gain24 * trend * (1 + 0.08 * Math.sin(i * 1.7 + h)));
-    });
-  };
-
+  // Theme metrics, all from the readings of the theme's items.
+  const gainedBetween = (its, h0, h1) => its.reduce((s, it) => {
+    const at = (h) => favAt(it, it.hours - (NOW - h) / HOURS);
+    return s + at(h1) - at(h0);
+  }, 0);
+  const DAY = 24 * HOURS, HALF = 3.5 * DAY;
   const themes = D.themes.map((t) => {
     const its = t.itemIds.map((id) => itemById.get(id)).filter(Boolean);
-    const leader = its.slice().sort((a, b) => b.gain24 - a.gain24)[0];
-    const w = t.week;
-    const relGrowth = (w.releases[1] - w.releases[0]) / w.releases[0];
-    const favGrowth = (w.favorites[1] - w.favorites[0]) / w.favorites[0];
+    const leader = its.slice().sort((a, b) => b.gain24 - a.gain24 || b.favorites - a.favorites)[0];
+    const n = NOW.getTime();
+    const daily = [2, 1, 0].map((k) => gainedBetween(its, n - (k + 1) * DAY, n - k * DAY)); // oldest → newest
+    const total = daily.reduce((s, v) => s + v, 0);
+    // Week split in two halves: listings put on sale and favorites gained in each.
+    const relIn = (h0, h1) => its.filter((it) => { const r = +new Date(it.released); return r >= h0 && r < h1; }).length;
+    const week = {
+      releases: [relIn(n - 2 * HALF, n - HALF), relIn(n - HALF, n + 1)],
+      favorites: [gainedBetween(its, n - 2 * HALF, n - HALF), gainedBetween(its, n - HALF, n)],
+    };
+    const g = (a, b) => (a > 0 ? (b - a) / a : null);
+    const relGrowth = g(...week.releases), favGrowth = g(...week.favorites);
     return {
-      ...t, items: its, leader,
-      growth: (t.daily[2] - t.daily[0]) / t.daily[0],
-      total: t.daily.reduce((s, v) => s + v, 0),
-      perItem: t.daily.reduce((s, v) => s + v, 0) / t.releases,
-      relGrowth, favGrowth, gap: favGrowth - relGrowth,
+      ...t, items: its, leader, daily, total, week,
+      releases: its.length,
+      growth: g(daily[0], daily[2]),
+      perItem: total / its.length,
+      relGrowth, favGrowth, gap: relGrowth != null && favGrowth != null ? favGrowth - relGrowth : null,
       slug: t.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
     };
   });
-  const themesByGrowth = themes.slice().sort((a, b) => b.growth - a.growth);
+  const growthText = (v) => (v == null ? "New" : signedPct(v));
+  const growthDelta = (v, cls = "") => (v == null
+    ? `<span class="delta up ${cls}">New</span>`
+    : `<span class="delta ${v >= 0 ? "up" : "down"} ${cls}">${tri(v >= 0)} ${pct(Math.abs(v), 0)}</span>`);
+  // "Hottest" = most favorites gained by the theme's items over the last 3 days.
+  const themesByGrowth = themes.slice().sort((a, b) => b.total - a.total || (b.growth ?? 0) - (a.growth ?? 0));
+  const avgPerItemAll = themes.reduce((s, t) => s + t.total, 0) / themes.reduce((s, t) => s + t.releases, 0);
+  // Standout: each item drew more favorites than the average item across all themes.
+  const isStandout = (t) => t.perItem >= avgPerItemAll;
 
   // Alerts visible to the user right now.
   const alertSource = (a) => (isOwnedItem(itemById.get(a.itemId)) ? "mine" : "following");
@@ -218,21 +221,18 @@
      Small UI pieces
      ===================================================================== */
   const initials = (n) => n.replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-  const itemIcon = (it, cls = "gicon") => {
-    const h = hash(it.name) % 360;
-    return `<span class="${cls}" style="background:linear-gradient(135deg,hsl(${h} 55% 48%),hsl(${(h + 55) % 360} 55% 34%))" aria-hidden="true">${esc(initials(it.name))}</span>`;
-  };
+  // Item thumbnails are the real 420×420 catalog images from the demo pack.
+  const imgSrc = (it) => (window.IMAGE_BASE || "") + it.image;
+  const itemImg = (it, cls = "") => `<img class="item-img ${cls}" src="${imgSrc(it)}" alt="" loading="lazy" decoding="async" width="420" height="420">`;
+  const itemIcon = (it, cls = "gicon") => `<span class="${cls} has-img" aria-hidden="true">${itemImg(it)}</span>`;
   const avatar = (c) => {
     const h = hash(c.name) % 360;
     return `<span class="avatar ${c.type}" style="background:hsl(${h} 45% 42%)" aria-hidden="true">${esc(c.name[0])}</span>`;
   };
   /* Item card: image, name, creator, price and current favorites. The whole card opens the item panel. */
   const itemCard = (it) => {
-    const h = hash(it.name) % 360;
     return `<a class="item-card" href="#" data-item="${it.id}" aria-label="${esc(it.name)} by ${esc(it.creator)}">
-      <div class="ic-thumb" style="background:linear-gradient(135deg,hsl(${h} 60% 55%),hsl(${(h + 55) % 360} 55% 36%))">
-        <span class="ic-initials" aria-hidden="true">${esc(initials(it.name))}</span>
-      </div>
+      <div class="ic-thumb">${itemImg(it)}</div>
       <div class="ic-body">
         <div class="ic-name">${esc(it.name)}</div>
         <div class="ic-sub muted small">by ${esc(it.creator)}</div>
@@ -306,7 +306,7 @@
     const W = el.clientWidth || 420, H = el.clientHeight || 200;
     const pad = { t: 10, r: 12, b: 24, l: 46 };
     const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
-    const max = niceMax(Math.max(...cfg.series.filter((v) => v != null), ...cfg.bench));
+    const max = niceMax(Math.max(4, ...cfg.series.filter((v) => v != null), ...cfg.bench.filter((v) => v != null)));
     const x = (v) => pad.l + (iw * v) / cfg.xMax;
     const y = (v) => pad.t + ih - (v / max) * ih;
     const path = (vals) => vals.map((v, i) => (v == null ? null : [x(cfg.xs[i].x), y(v)])).filter(Boolean)
@@ -324,7 +324,7 @@
     if (cfg.fill !== false && pts.length > 1) {
       s += `<path d="M${pts[0][0]} ${y(0)} ${pts.map((p) => `L${p[0]} ${p[1]}`).join(" ")} L${pts[pts.length - 1][0]} ${y(0)} Z" fill="url(#fill-${el.id})" class="area"/>`;
     }
-    s += `<path class="typical" d="${path(cfg.bench)}"/>`;
+    if (cfg.bench.some((v) => v != null)) s += `<path class="typical" d="${path(cfg.bench)}"/>`;
     if (pts.length) s += `<path class="actual" d="${path(cfg.series)}"/>`;
     pts.forEach((p, i) => { s += `<circle class="pt" cx="${p[0]}" cy="${p[1]}" r="3.2" style="--n:${i}"/>`; });
     // Hover columns centred on each x.
@@ -348,46 +348,30 @@
     }
     $$(".hit", el).forEach((r) => {
       const i = +r.dataset.i, a = cfg.series[i], b = cfg.bench[i];
-      bindTip(r, () => `<b>${cfg.xs[i].tip}</b>` + (a != null
-        ? `${cfg.seriesName}: ${int(a)}<br>${cfg.benchName}: ${int(b)}<br>${times(a / b)} typical`
-        : `${cfg.benchName}: ${int(b)}<br><span class="muted">Not reached yet</span>`));
+      bindTip(r, () => `<b>${cfg.xs[i].tip}</b>` + (a == null
+        ? `${cfg.benchName}: ${int(b)}<br><span class="muted">Not reached yet</span>`
+        : b == null ? `${cfg.seriesName}: ${int(a)} favorites`
+        : `${cfg.seriesName}: ${int(a)}<br>${cfg.benchName}: ${b}<br>${times((a + 1) / (b + 1))} typical`));
     });
   };
 
-  // Chart config for an item: first-week cumulative favorites for new items, daily gains for older items.
+  // Chart config for an item: its real favorites readings, with the typical launch at 6, 12 and 24 hours.
   const itemChart = (it, ariaPrefix = it.name) => {
-    if (!it.isNew) {
-      const gains = dailyGains(it), bench = D.categories[it.category].daily;
-      const xs = gains.map((_, i) => ({ x: i + 1, tip: i === 13 ? "Last 24 hours" : `${13 - i} days ago` }));
-      return {
-        title: "Favorites per day, last 14 days",
-        seriesName: "This item", benchName: `Typical established ${catName(it.category)}`,
-        cfg: {
-          xs, xMax: 14, series: gains, bench: xs.map(() => bench), fill: true,
-          ticks: [1, 4, 7, 10, 14].map((d) => ({ x: d, label: d === 14 ? "Today" : `−${14 - d}d` })),
-          seriesName: "This item", benchName: "Typical", ariaLabel: `${ariaPrefix} favorites per day`,
-        },
-        note: `Benchmark: about ${int(bench)} favorites a day for an established ${catName(it.category)} that is still gaining.`,
-      };
-    }
-    const short = it.hours < 24;
-    const xMax = short ? 24 : 168, step = short ? 3 : 24;
-    const xs = [];
-    for (let h = step; h <= xMax; h += step) xs.push(h);
-    if (!xs.includes(it.hours) && it.hours < xMax) xs.push(it.hours);
-    xs.sort((a, b) => a - b);
+    const xMax = Math.max(24, Math.ceil(it.hours / 24) * 24);
+    const hs = [...new Set([...it.curve.map(([t]) => t), ...CHECKPOINTS.filter((h) => it.windows[h]), it.hours])].filter((h) => h <= it.hours).sort((a, b) => a - b);
+    const days = xMax / 24;
     return {
-      title: short ? "Favorites in the first 24 hours" : "First-week favorites",
+      title: "Favorites since going on sale",
       seriesName: "This item", benchName: "Typical",
       cfg: {
-        xs: xs.map((h) => ({ x: h, tip: h === it.hours ? `Now (${age(h)})` : short ? `Hour ${h}` : `Day ${h / 24}` })),
+        xs: hs.map((h) => ({ x: h, tip: h === it.hours ? `Now (${age(h)} on sale)` : `${age(h)} on sale` })),
         xMax,
-        series: xs.map((h) => (h <= it.hours ? favAt(it, h) : null)),
-        bench: xs.map((h) => Math.round(typicalAt(it.category, h))),
-        ticks: short ? [0, 6, 12, 18, 24].map((h) => ({ x: h, label: `${h}h` })) : [1, 2, 3, 4, 5, 6, 7].map((d) => ({ x: d * 24, label: `Day ${d}` })),
+        series: hs.map((h) => (CHECKPOINTS.includes(h) && it.windows[h] ? it.windows[h].favorites : favAt(it, h))),
+        bench: hs.map((h) => (it.windows[h] ? Math.round(it.windows[h].typical * 10) / 10 : null)),
+        ticks: Array.from({ length: days + 1 }, (_, d) => ({ x: d * 24, label: d ? `Day ${d}` : "0" })).filter((_, d) => days <= 8 || d % 2 === 0),
         seriesName: "This item", benchName: "Typical", ariaLabel: `${ariaPrefix} favorites since going on sale`,
       },
-      note: `Benchmark: the typical (median) new ${catName(it.category)} at the same time on sale.`,
+      note: `Readings from the demo pack (every few hours). Typical: the median ${catName(it.category)} launch at 6, 12 and 24 hours.`,
     };
   };
 
@@ -527,14 +511,14 @@
     return {
       label: "Item details",
       body: `
-        <div class="drawer-hero" style="${heroBg(it.name)}">
-          <span class="ic-initials" aria-hidden="true">${esc(initials(it.name))}</span>
-          ${it.isNew ? '<span class="tag new drawer-tag">New</span>' : ""}
+        <div class="drawer-hero has-img">
+          ${itemImg(it)}
+          <span class="tag drawer-tag outcome ${it.outcome}">${OUTCOME[it.outcome]}</span>
         </div>
         <div class="drawer-section">
           <h2 class="modal-title" id="drawerTitle">${esc(it.name)}</h2>
           <div class="drawer-creator">by ${creatorLink(c, `<b>${esc(it.creator)}</b>`)} ${creatorTag}</div>
-          <div class="muted small">${it.category} · on sale ${age(it.hours)}</div>
+          <div class="muted small">${it.category} · put on sale ${md(new Date(it.released))} · ${age(it.hours)} ago</div>
           <div class="drawer-key">
             <span class="ic-price"><span class="robux">R$</span> ${int(it.price)}</span>
             <span class="ic-fav">${stroke(ICON.heart)} ${int(it.favorites)} favorites</span>
@@ -543,11 +527,9 @@
         </div>
         <div class="drawer-stats">
           <div><span class="stat-label">Last 24h</span><span class="stat-value">+${int(it.gain24)}</span></div>
-          ${it.isNew
-            ? `<div><span class="stat-label">Start index</span><span class="stat-value accent">${times(it.index)}</span><span class="stat-note muted">Typical now ${int(it.typical)}</span></div>`
-            : `<div><span class="stat-label">vs. typical day</span><span class="stat-value accent">${times(it.gain24 / cat.daily)}</span><span class="stat-note muted">Typical ${int(cat.daily)}/day</span></div>`}
-          <div><span class="stat-label">Est. sales</span><span class="stat-value">${int(it.sales)}</span></div>
-          <div><span class="stat-label">Category median</span><span class="stat-value">${cat.price} R$</span><span class="stat-note muted">${it.price > cat.price ? "This item costs more" : it.price < cat.price ? "This item costs less" : "Same price"}</span></div>
+          <div><span class="stat-label">Start index</span><span class="stat-value accent">${it.windows[24] ? times(it.index) : "—"}</span><span class="stat-note muted">${it.windows[24] ? `${int(it.fav24)} at 24h vs typical ${it.typical}` : "No 24h reading"}</span></div>
+          <div><span class="stat-label">At 6h / 12h</span><span class="stat-value">${[6, 12].map((h) => (it.windows[h] ? int(it.windows[h].favorites) : "—")).join(" / ")}</span><span class="stat-note muted">${[6, 12].map((h) => (it.windows[h] ? times(it.windows[h].index) : "—")).join(" / ")} typical</span></div>
+          <div><span class="stat-label">Median price, ${it.category}</span><span class="stat-value">${cat.medianPrice} R$</span><span class="stat-note muted">Of ${cat.count} demo items · ${it.price > cat.medianPrice ? "this costs more" : it.price < cat.medianPrice ? "this costs less" : "same price"}</span></div>
         </div>
         <div class="drawer-section">
           <div class="subhead"><span>${ch.title}</span><span class="legend"><i class="lg-line"></i>This item <i class="lg-dash"></i>Typical</span></div>
@@ -559,7 +541,8 @@
           <span class="btn-icon">${stroke(following ? ICON.check : ICON.bell)}</span>${following ? "Following item" : "Follow item"}
         </button>
         ${c && !owned ? followCreatorBtn(c, false) : ""}
-        <a class="btn btn-text" href="#/visual-search?like=${it.id}">${stroke(NAV_ICONS.visual, 1.8)} Find similar</a>`,
+        <a class="btn btn-text" href="#/visual-search?like=${it.id}">${stroke(NAV_ICONS.visual, 1.8)} Find similar</a>
+        <a class="btn btn-text" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${stroke(ICON.open)} View on Roblox</a>`,
       after: () => renderChart($("#modalCurve"), ch.cfg),
     };
   };
@@ -583,17 +566,17 @@
         <div class="drawer-section with-avatar">
           <h2 class="modal-title" id="drawerTitle">${esc(c.name)}</h2>
           <div class="drawer-creator">${typeChip(c)} ${owned ? '<span class="chip small mine">Yours</span>' : following ? '<span class="chip small">Following</span>' : ""}</div>
-          <div class="muted small">${s.items.length} new item${s.items.length === 1 ? "" : "s"} in the last 7 days${older.length ? ` · ${older.length} older item${older.length === 1 ? "" : "s"} still gaining` : ""}</div>
+          <div class="muted small">${s.items.length} launch${s.items.length === 1 ? "" : "es"} in the demo week · <a class="inline-link" href="https://www.roblox.com/${c.type === "user" ? "users" : "communities"}/${c.robloxId}" target="_blank" rel="noopener noreferrer">Roblox ${c.type === "user" ? "profile" : "group"}</a></div>
         </div>
         <div class="drawer-stats">
-          <div><span class="stat-label">New items, 7 days</span><span class="stat-value">${s.items.length}</span></div>
-          <div><span class="stat-label">Favorites on new items</span><span class="stat-value">${int(s.favorites)}</span></div>
+          <div><span class="stat-label">Launches</span><span class="stat-value">${s.items.length}</span></div>
+          <div><span class="stat-label">Favorites</span><span class="stat-value">${int(s.favorites)}</span></div>
           <div><span class="stat-label">Best start index</span><span class="stat-value accent">${s.best ? times(s.best.index) : "—"}</span>${s.best ? `<span class="stat-note muted">${esc(s.best.name)}</span>` : ""}</div>
           <div><span class="stat-label">Favorites, last 24h</span><span class="stat-value">+${int(gain24)}</span><span class="stat-note muted">All tracked items</span></div>
         </div>
         <div class="drawer-section">
           <div class="subhead"><span>New this week</span><span class="muted small">Newest first</span></div>
-          ${newest.length ? cardGrid(newest.map((it) => itemCard(it)), "drawer-grid") : empty("No new items in the last 7 days.")}
+          ${newest.length ? cardGrid(newest.map((it) => itemCard(it)), "drawer-grid") : empty("No launches from this creator in the demo pack.")}
         </div>
         ${older.length ? `<div class="drawer-section">
           <div class="subhead"><span>Older items still gaining</span><span class="muted small">By favorites in 24h</span></div>
@@ -610,11 +593,11 @@
   const themeDrawer = (t) => {
     const its = t.items.slice().sort((a, b) => b.gain24 - a.gain24);
     const max = Math.max(...t.daily);
-    const hot = t.growth >= 0.3 && t.perItem >= avgPerItem;
+    const hot = isStandout(t);
     const rank = themesByGrowth.indexOf(t) + 1;
-    const bar = (v, cls, label) => `<div class="cmp-row"><span class="cmp-label">${label}</span>
-      <span class="cmp-track"><span class="cmp-fill ${cls}${v < 0 ? " neg" : ""}" style="width:${Math.min(100, Math.abs(v) * 160)}%"></span></span>
-      <b class="cmp-val">${signedPct(v)}</b></div>`;
+    const bar = (v, cls, label, a, b) => `<div class="cmp-row"><span class="cmp-label">${label}</span>
+      <span class="cmp-track"><span class="cmp-fill ${cls}${v != null && v < 0 ? " neg" : ""}" style="width:${v == null ? 100 : Math.min(100, Math.abs(v) * 40)}%"></span></span>
+      <b class="cmp-val" title="${int(a)} → ${int(b)}">${growthText(v)}</b></div>`;
     return {
       label: "Theme",
       body: `
@@ -624,15 +607,15 @@
         </div>
         <div class="drawer-section">
           <h2 class="modal-title" id="drawerTitle">${esc(t.name)}</h2>
-          <div class="muted small">#${rank} of ${themes.length} themes by 3-day growth</div>
+          <div class="muted small">#${rank} of ${themes.length} themes by favorites gained in the last 3 days</div>
           <div class="drawer-key">
-            <span><span class="delta ${t.growth >= 0 ? "up" : "down"} big-delta">${tri(t.growth >= 0)} ${pct(Math.abs(t.growth), 0)}</span> <span class="muted small">new-item favorites, 3 days</span></span>
+            <span>${growthDelta(t.growth, "big-delta")} <span class="muted small">favorites per day, today vs. 2 days ago</span></span>
           </div>
         </div>
         <div class="drawer-stats">
-          <div><span class="stat-label">New items, 3 days</span><span class="stat-value">${int(t.releases)}</span></div>
+          <div><span class="stat-label">Items in theme</span><span class="stat-value">${int(t.releases)}</span></div>
           <div><span class="stat-label">Favorites, 3 days</span><span class="stat-value">+${compact(t.total)}</span></div>
-          <div><span class="stat-label">Favorites per new item</span><span class="stat-value accent">${int(t.perItem)}</span><span class="stat-note muted">Average ${int(avgPerItem)}</span></div>
+          <div><span class="stat-label">Favorites per item, 3 days</span><span class="stat-value accent">${int(t.perItem)}</span><span class="stat-note muted">All themes ${int(avgPerItem)}</span></div>
           <div><span class="stat-label">Leader</span><span class="stat-value small-value">${t.leader ? `<a class="inline-link" href="#" data-item="${t.leader.id}">${esc(t.leader.name)}</a>` : "—"}</span></div>
         </div>
         <div class="drawer-section">
@@ -640,12 +623,12 @@
           <div class="day-bars">${t.daily.map((v, i) => `<div class="day-bar"><span class="day-val">+${compact(v)}</span><span class="day-fill" style="height:${Math.max(8, (v / max) * 100)}%"></span><span class="day-label">${["2 days ago", "Yesterday", "Today"][i]}</span></div>`).join("")}</div>
         </div>
         <div class="drawer-section">
-          <div class="subhead"><span>This week vs. last week</span><span class="chip small ${t.gap > 0 ? "pos-chip" : ""}">${t.gap > 0 ? "Demand outpacing supply" : "Supply outpacing demand"}</span></div>
-          ${bar(t.favGrowth, "fav", "Favorites")}${bar(t.relGrowth, "rel", "New listings")}
-          <p class="caption muted chart-note">${int(t.week.releases[1])} new listings and ${compact(t.week.favorites[1])} favorites in the last 7 days · gap ${t.gap > 0 ? "+" : "−"}${Math.abs(t.gap * 100).toFixed(0)} pts</p>
+          <div class="subhead"><span>Last 3½ days vs. the 3½ before</span>${t.gap != null ? `<span class="chip small ${t.gap > 0 ? "pos-chip" : ""}">${t.gap > 0 ? "Demand outpacing supply" : "Supply outpacing demand"}</span>` : ""}</div>
+          ${bar(t.favGrowth, "fav", "Favorites", ...t.week.favorites)}${bar(t.relGrowth, "rel", "New listings", ...t.week.releases)}
+          <p class="caption muted chart-note">Favorites ${int(t.week.favorites[0])} → ${int(t.week.favorites[1])} · new listings ${t.week.releases[0]} → ${t.week.releases[1]}${t.gap != null ? ` · gap ${t.gap > 0 ? "+" : "−"}${Math.abs(t.gap * 100).toFixed(0)} pts` : ""}</p>
         </div>
         <div class="drawer-section">
-          <div class="subhead"><span>Tracked items</span><span class="muted small">By favorites in 24h</span></div>
+          <div class="subhead"><span>Items</span><span class="muted small">By favorites in the last 24h</span></div>
           ${cardGrid(its.map((it) => itemCard(it)), "drawer-grid")}
         </div>`,
       foot: `<a class="btn btn-outlined" href="#/trends/radar">All themes</a><a class="btn btn-outlined" href="#/trends/weekly">Weekly trends</a>`,
@@ -750,48 +733,52 @@
 
   /* ---------------- Overview ---------------- */
   views.overview = () => {
-    const m = D.market, change = (o) => (o.cur - o.prev) / o.prev;
-    const start = new Date(D.now.getTime() - 6 * 86400000);
+    // Key numbers, all computed from the demo launches.
+    const totalFav = items.reduce((t, i) => t + i.favorites, 0);
+    const tookOff = items.filter((i) => i.outcome === "took_off").length;
+    const with24 = items.filter((i) => i.windows[24]);
+    const beat = with24.filter((i) => i.index > 1).length;
+    const gained24 = items.reduce((t, i) => t + i.gain24, 0);
     const kpis = [
-      ["New UGC items this week", int(m.releases.cur), change(m.releases), pct(Math.abs(change(m.releases)))],
-      ["Favorites on new items", compact(m.favorites.cur), change(m.favorites), pct(Math.abs(change(m.favorites)))],
-      ["Estimated sales of new items", compact(m.sales.cur), change(m.sales), pct(Math.abs(change(m.sales)))],
-      ["New items beating typical", pct(m.beatShare.cur), m.beatShare.cur - m.beatShare.prev, ((m.beatShare.cur - m.beatShare.prev) * 100).toFixed(1) + " pts", "Share of new items with a start index above 1"],
+      ["Launches tracked", int(items.length), null, null, `${Object.entries(D.categories).map(([k, v]) => `${v.count} ${k.toLowerCase()}`).join(" · ")}`],
+      ["Favorites so far", int(totalFav), null, null, `+${int(gained24)} in the last 24 hours`],
+      ["Took off", int(tookOff), null, null, "100+ favorites in the first 7 days"],
+      ["Beat typical at 24h", pct(beat / with24.length, 0), null, null, `${beat} of ${with24.length} launches had a start index above 1`],
     ];
     const top8 = byIndex.slice(0, 8), maxIndex = top8[0].index, focus = top8[0];
-    const cat = D.categories[focus.category], conv = focus.sales / focus.favorites;
+    const cat = D.categories[focus.category];
     const theme = themes.find((t) => t.itemIds.includes(focus.id));
     const steps = [];
-    const curve = [1, 2, 3, 4, 5, 6].map((d) => favAt(focus, d * 24)).filter((_, i) => (i + 1) * 24 <= focus.hours);
-    const gains = curve.map((v, i) => v - (curve[i - 1] || 0));
+    const dayEnds = [1, 2, 3, 4, 5, 6, 7].filter((d) => d * 24 <= focus.hours).map((d) => favAt(focus, d * 24));
+    const gains = dayEnds.map((v, i) => v - (dayEnds[i - 1] || 0));
     const last = gains[gains.length - 1], prev = gains[gains.length - 2];
-    if (focus.index >= 5) steps.push(`<b>Far ahead of its category.</b> It has ${times(focus.index)} the favorites of a typical new ${catName(focus.category)}. Follow it and check favorites and sales daily.`);
-    if (conv >= D.typicalConversion * 1.3) steps.push(`<b>Favorites are turning into sales.</b> An estimated ${pct(conv)} of favorites became purchases, vs. about ${pct(D.typicalConversion, 0)} for a typical new item, so the ${focus.price} R$ price isn't putting buyers off.`);
-    else if (conv <= D.typicalConversion * 0.7) steps.push(`<b>Lots of favorites, few sales.</b> Only ${pct(conv)} of favorites became purchases (typical: about ${pct(D.typicalConversion, 0)}). At ${focus.price} R$ vs. a ${cat.price} R$ category median, the price may be holding buyers back.`);
+    if (focus.index >= 5) steps.push(`<b>Far ahead of its category.</b> At 24 hours it had ${int(focus.fav24)} favorites, ${times(focus.index)} a typical new ${catName(focus.category)} (${focus.typical}). Follow it and check favorites daily.`);
+    const w6 = focus.windows[6];
+    if (w6 && w6.favorites >= 0.5 * focus.fav24) steps.push(`<b>Most of its first day came in the first 6 hours.</b> ${int(w6.favorites)} of its ${int(focus.fav24)} first-day favorites arrived by hour 6, so a strong launch moment did the work.`);
     if (last != null && prev != null) {
       const topic = theme ? `the "${theme.name}" theme` : "this theme";
       steps.push(last >= prev
-        ? `<b>Growth is still speeding up.</b> It gained ${int(last)} favorites in the latest day, up from ${int(prev)} the day before. If you want to make something for ${topic}, move early.`
-        : `<b>Growth is slowing.</b> It gained ${int(last)} favorites in the latest day, down from ${int(prev)} the day before. Watch whether the creator releases new colors or a bundle to keep it going.`);
+        ? `<b>Growth is still speeding up.</b> It gained ${int(last)} favorites on day ${gains.length}, up from ${int(prev)} the day before. If you want to make something for ${topic}, move early.`
+        : `<b>Growth is slowing.</b> It gained ${int(last)} favorites on day ${gains.length}, down from ${int(prev)} the day before.`);
     }
-    if (focus.price > cat.price * 1.2) steps.push(`<b>Priced above its category.</b> At ${focus.price} R$ it costs ${pct(focus.price / cat.price - 1, 0)} more than the ${cat.price} R$ median for new items in ${focus.category}, and still leads on favorites, so the design itself is the draw.`);
+    if (focus.price > cat.medianPrice) steps.push(`<b>Priced above the demo median.</b> ${focus.price} R$ vs. ${cat.medianPrice} R$ across ${cat.count} demo ${focus.category.toLowerCase()}, and it still leads on favorites.`);
     const following = has(S.followedItems, focus.id);
     const alerts = visibleAlerts().slice(0, 3);
     const pulse = themesByGrowth.slice(0, 4);
     return `
       ${pageHead("Overview", "See how this week's new Roblox UGC items are performing.")}
-      <p class="caption muted range-note">UGC items put on sale in the last 7 days (${md(start)} – ${md(D.now)}) · sample data</p>
+      <p class="caption muted range-note">${items.length} real launches put on sale ${D.source.releasedBetween.replace("..", " – ")} · snapshot ${new Date(D.now).toUTCString().slice(5, 22)} UTC · <a class="inline-link" href="#/about-data">About this data</a></p>
       <section class="kpis" aria-label="Key numbers">
         ${kpis.map(([label, value, delta, deltaText, hint]) => `<div class="card kpi">
           <div class="kpi-label">${label}</div><div class="kpi-value">${value}</div>
-          <div class="kpi-foot"><span class="delta ${delta >= 0 ? "up" : "down"}">${tri(delta >= 0)} ${deltaText}</span><span class="muted">vs last week</span></div>
+          ${delta != null ? `<div class="kpi-foot"><span class="delta ${delta >= 0 ? "up" : "down"}">${tri(delta >= 0)} ${deltaText}</span><span class="muted">vs last week</span></div>` : ""}
           ${hint ? `<div class="kpi-hint muted">${hint}</div>` : ""}</div>`).join("")}
       </section>
       <div class="dash-grid">
         <section class="card" aria-labelledby="best-starts-title">
           <div class="card-head">
             <div><h2 class="card-title" id="best-starts-title">Strongest starts</h2>
-              <p class="card-sub">Ranked by start index: favorites ÷ the typical (median) new item in the same category, same time on sale</p></div>
+              <p class="card-sub">Ranked by start index: favorites at 24 hours ÷ the typical (median) launch in the same category at 24 hours</p></div>
             <a class="link" href="#/catalog/launches">All launches</a>
           </div>
           ${cardGrid(top8.map((g, i) => itemCard(g, { variant: "start", rank: i + 1, maxIndex })), "compact")}
@@ -807,15 +794,15 @@
           <div class="focus-game">
             ${itemIcon(focus, "gicon lg")}
             <div class="game-meta"><a class="focus-name" href="#" data-item="${focus.id}">${esc(focus.name)}</a>
-              <span class="muted small">by ${creatorLink(creatorOf(focus))} · ${focus.category} · on sale ${Math.round(focus.hours / 24)} days</span></div>
+              <span class="muted small">by ${creatorLink(creatorOf(focus))} · ${focus.category} · on sale ${age(focus.hours)}</span></div>
           </div>
           <div class="focus-stats">
             <div><span class="stat-label">Favorites</span><span class="stat-value">${int(focus.favorites)}</span></div>
             <div><span class="stat-label">Start index</span><span class="stat-value accent">${times(focus.index)}</span></div>
-            <div><span class="stat-label">Est. sales</span><span class="stat-value">${int(focus.sales)}</span></div>
-            <div><span class="stat-label">Price</span><span class="stat-value">${focus.price} R$</span><span class="stat-note muted">Category median ${cat.price} R$</span></div>
+            <div><span class="stat-label">At 24 hours</span><span class="stat-value">${int(focus.fav24)}</span></div>
+            <div><span class="stat-label">Price</span><span class="stat-value">${focus.price} R$</span><span class="stat-note muted">Demo median ${cat.medianPrice} R$</span></div>
           </div>
-          <div class="subhead"><span>First-week favorites</span><span class="legend"><i class="lg-line"></i>This item <i class="lg-dash"></i>Typical</span></div>
+          <div class="subhead"><span>Favorites since going on sale</span><span class="legend"><i class="lg-line"></i>This item <i class="lg-dash"></i>Typical</span></div>
           <div class="curve" id="curve"></div>
           <div class="subhead"><span>Suggested next steps</span></div>
           <ul class="next-steps">${steps.slice(0, 3).map((s) => `<li><span class="ns-icon">${stroke(ICON.bulb)}</span><span>${s}</span></li>`).join("")}</ul>
@@ -829,7 +816,7 @@
 
         <section class="card" aria-labelledby="pulse-title">
           <div class="card-head"><div><h2 class="card-title" id="pulse-title">Market pulse</h2>
-            <p class="card-sub">The 4 hottest UGC themes of the last 3 days, by growth in new-item favorites</p></div>
+            <p class="card-sub">The 4 themes whose items gained the most favorites in the last 3 days. The arrow compares today with 2 days ago.</p></div>
             <a class="link" href="#/trends/radar">Live radar</a></div>
           <ul class="pulse-list">${pulse.map((t, i) => pulseRow(t, i)).join("")}</ul>
         </section>
@@ -848,7 +835,7 @@
     return `<li class="pulse-item">
       <span class="pulse-rank">${i + 1}</span>
       <div class="pulse-main">
-        <div class="pulse-top"><a class="pulse-name" href="#" data-theme="${t.slug}">${esc(t.name)}</a><span class="delta up">${tri(true)} ${pct(t.growth, 0)}</span></div>
+        <div class="pulse-top"><a class="pulse-name" href="#" data-theme="${t.slug}">${esc(t.name)}</a>${growthDelta(t.growth)}</div>
         <div class="muted small">${int(t.releases)} new items · +${compact(t.total)} favorites in 3 days</div>
         <div class="muted small">Leader: ${t.leader ? `<a class="inline-link" href="#" data-item="${t.leader.id}">${esc(t.leader.name)}</a>` : "—"}</div>
       </div>
@@ -863,7 +850,7 @@
   });
   const bindStartTips = () => $$("[data-start-tip]").forEach((el) => {
     const g = itemById.get(+el.dataset.startTip);
-    bindTip(el, `<b>${esc(g.name)}</b>${int(g.favorites)} favorites ÷ ${int(g.typical)} for a typical new ${catName(g.category)} after ${age(g.hours)}<br>= start index ${times(g.index)}`);
+    bindTip(el, `<b>${esc(g.name)}</b>${int(g.fav24)} favorites at 24h vs. ${g.typical} for a typical new ${catName(g.category)}<br>= start index ${times(g.index)}`);
   });
   views.overview.after = () => {
     const focus = byIndex[0];
@@ -908,7 +895,7 @@
         </div>
         <section class="card flush">
           <div class="card-head pad"><div><h2 class="card-title">New Launches</h2>
-            <p class="card-sub">Items put on sale in the last 7 days, sorted by favorites at ${w} hours on sale compared with a typical new item at the same point. Click an item for its full curve.</p></div>
+            <p class="card-sub">Real launches from ${D.source.releasedBetween.replace("..", " – ")}, sorted by favorites at ${w} hours on sale compared with a typical launch in the same category at that point. Click an item for its full curve.</p></div>
             <span class="chip">${rows.length} item${rows.length === 1 ? "" : "s"}</span></div>
           ${rows.length ? `<div class="pad-x">${cardGrid(rows.map((it) => itemCard(it, { variant: "launch", window: w })))}</div>` : empty(emptyMsg)}
         </section>`;
@@ -961,19 +948,19 @@
     if (tab === "radar") {
       const list = themesByGrowth.slice(0, 8);
       return `${head}${trendTabs("radar")}
-        <p class="caption muted section-note">New-item favorites over the last 3 days. A theme stands out when favorites are growing fast and each new item draws more favorites than average (${int(avgPerItem)} per item). Click a theme to see its items.</p>
+        <p class="caption muted section-note">Favorites gained by each theme's items over the last 3 days, hottest first. A theme is a standout when its items drew more favorites each than the average across all themes (${int(avgPerItem)} per item). Click a theme to see its items.</p>
         <div class="radar-grid">
           ${list.map((t, i) => {
-            const hot = t.growth >= 0.3 && t.perItem >= avgPerItem;
+            const hot = isStandout(t);
             // Four representative items: the theme's biggest favorite gainers in the last 24 hours.
             const reps = t.items.slice().sort((x, y) => y.gain24 - x.gain24).slice(0, 4);
-            return `<a class="card theme-card" href="#" data-theme="${t.slug}" aria-label="${esc(t.name)}, ${pct(t.growth, 0)} favorites growth">
+            return `<a class="card theme-card" href="#" data-theme="${t.slug}" aria-label="${esc(t.name)}, ${int(t.total)} favorites in 3 days">
               <div class="theme-top"><span class="pulse-rank">${i + 1}</span><span class="theme-name">${esc(t.name)}</span>${hot ? '<span class="chip small hot">Standout</span>' : ""}</div>
-              <div class="theme-growth"><span class="delta ${t.growth >= 0 ? "up" : "down"}">${tri(t.growth >= 0)} ${pct(Math.abs(t.growth), 0)}</span><span class="muted small">favorites, 3 days</span></div>
+              <div class="theme-growth"><b class="theme-total">+${int(t.total)}</b><span class="muted small">favorites, 3 days</span>${growthDelta(t.growth, "small-delta")}</div>
               <div class="theme-thumbs" aria-hidden="true">${[0, 1, 2, 3].map((k) => {
                 const it = reps[k];
                 return it
-                  ? `<span class="theme-thumb" style="${heroBg(it.name)};--k:${k}" title="${esc(it.name)}">${esc(initials(it.name))}</span>`
+                  ? `<span class="theme-thumb has-img" style="--k:${k}" title="${esc(it.name)}">${itemImg(it)}</span>`
                   : `<span class="theme-thumb empty"></span>`;
               }).join("")}</div>
               <div class="theme-stats muted small"><span>${int(t.releases)} new items</span><span>${int(t.perItem)} fav./item</span></div>
@@ -981,30 +968,33 @@
           }).join("")}
         </div>`;
     }
-    const rows = themes.slice().sort((a, b) => b.gap - a.gap).filter((t) => !TF.onlyOutpacing || t.gap > 0);
-    const maxAbs = Math.max(...themes.map((t) => Math.max(Math.abs(t.relGrowth), Math.abs(t.favGrowth))));
-    const bar = (v, cls) => `<span class="gbar ${cls}${v < 0 ? " neg" : ""}" style="width:${(Math.abs(v) / maxAbs) * 36}%"></span>`;
+    // No earlier half to compare with (gap null) counts as outpacing when favorites appeared.
+    const outpacing = (t) => (t.gap != null ? t.gap > 0 : t.week.favorites[1] > 0);
+    const gapSort = (t) => (t.gap != null ? t.gap : t.week.favorites[1] > 0 ? Infinity : -Infinity);
+    const rows = themes.slice().sort((a, b) => gapSort(b) - gapSort(a) || b.week.favorites[1] - a.week.favorites[1]).filter((t) => !TF.onlyOutpacing || outpacing(t));
+    const maxAbs = Math.max(1e-9, ...themes.flatMap((t) => [t.relGrowth, t.favGrowth]).filter((v) => v != null).map(Math.abs));
+    const bar = (v, cls) => v == null ? `<span class="gbar ${cls}" style="width:36%"></span>` : `<span class="gbar ${cls}${v < 0 ? " neg" : ""}" style="width:${(Math.abs(v) / maxAbs) * 36}%"></span>`;
     return `${head}${trendTabs("weekly")}
       <div class="toolbar">
         <label class="check"><input type="checkbox" id="onlyOutpacing"${TF.onlyOutpacing ? " checked" : ""}/> Only themes where favorites grew faster than new listings</label>
       </div>
       <section class="card flush">
         <div class="card-head pad"><div><h2 class="card-title">Weekly Trends</h2>
-          <p class="card-sub">Last 7 days vs. the 7 days before. When favorites grow faster than new listings, demand is outpacing supply.</p></div>
+          <p class="card-sub">Last 3½ days vs. the 3½ days before, for the demo items in each theme. When favorites grow faster than new listings, demand is outpacing supply. "New" means nothing in the earlier half to compare with.</p></div>
           <span class="legend"><i class="sw fav"></i>Favorites <i class="sw rel"></i>New listings</span></div>
         ${rows.length ? `<div class="table-wrap"><table class="table dash-table weekly" aria-label="Weekly theme trends">
           <thead><tr><th scope="col">Theme</th><th scope="col" class="right hide-sm">New listings</th><th scope="col" class="right hide-sm">Favorites</th>
             <th scope="col" class="growth-col">Growth vs. last week</th><th scope="col" class="right">Gap</th></tr></thead>
           <tbody>${rows.map((t) => `<tr>
             <th scope="row"><a class="theme-link" href="#" data-theme="${t.slug}">${esc(t.name)}</a>
-              <div class="muted small">${t.gap > 0 ? "Demand outpacing supply" : "Supply outpacing demand"}</div></th>
-            <td class="num hide-sm">${int(t.week.releases[1])}<br><span class="muted small">${signedPct(t.relGrowth)}</span></td>
-            <td class="num hide-sm">${compact(t.week.favorites[1])}<br><span class="muted small">${signedPct(t.favGrowth)}</span></td>
+              <div class="muted small">${outpacing(t) ? "Demand outpacing supply" : "Supply outpacing demand"}</div></th>
+            <td class="num hide-sm">${t.week.releases[0]} → ${t.week.releases[1]}<br><span class="muted small">${growthText(t.relGrowth)}</span></td>
+            <td class="num hide-sm">${int(t.week.favorites[0])} → ${int(t.week.favorites[1])}<br><span class="muted small">${growthText(t.favGrowth)}</span></td>
             <td class="growth-col"><div class="gbars">
-              <div class="gline"><span class="gzero"></span>${bar(t.favGrowth, "fav")}<span class="glabel">${signedPct(t.favGrowth)}</span></div>
-              <div class="gline"><span class="gzero"></span>${bar(t.relGrowth, "rel")}<span class="glabel">${signedPct(t.relGrowth)}</span></div>
+              <div class="gline"><span class="gzero"></span>${bar(t.favGrowth, "fav")}<span class="glabel">${growthText(t.favGrowth)}</span></div>
+              <div class="gline"><span class="gzero"></span>${bar(t.relGrowth, "rel")}<span class="glabel">${growthText(t.relGrowth)}</span></div>
             </div></td>
-            <td class="num"><b class="${t.gap > 0 ? "pos" : "neg"}">${t.gap > 0 ? "+" : "−"}${Math.abs(t.gap * 100).toFixed(0)} pts</b></td>
+            <td class="num">${t.gap == null ? '<span class="muted">—</span>' : `<b class="${t.gap > 0 ? "pos" : "neg"}">${t.gap > 0 ? "+" : "−"}${Math.abs(t.gap * 100).toFixed(0)} pts</b>`}</td>
           </tr>`).join("")}</tbody></table></div>` : empty("No themes match this filter.")}
       </section>`;
   };
@@ -1022,7 +1012,7 @@
     if (!v) return { error: "Enter a Roblox user or group ID." };
     const url = v.match(/roblox\.com\/(users|groups|communities)\/(\d+)/i);
     if (url) return { type: url[1].toLowerCase() === "users" ? "user" : "group", id: +url[2] };
-    if (!/^\d{1,12}$/.test(v)) return { error: "IDs are numbers only, e.g. 1849230561. You can also paste a profile or group link." };
+    if (!/^\d{1,12}$/.test(v)) return { error: "IDs are numbers only, e.g. 45824230. You can also paste a profile or group link." };
     return { type: fallbackType, id: +v };
   };
   const findCreator = (type, id) => D.creators.find((c) => c.type === type && c.robloxId === id);
@@ -1034,7 +1024,7 @@
   views.creators = (tab) => {
     if (tab !== "verify") tab = "tracking";
     const head = pageHead("Creators", "Follow Roblox creators to see their new items, and verify the users or groups you manage to get alerts about your own launches.");
-    const demo = `<p class="demo-note">${stroke(ICON.bulb)}<span>Prototype: creator lookups use a built-in sample directory instead of Roblox's API.${tab === "verify" ? " Verification is simulated." : ""}</span></p>`;
+    const demo = `<p class="demo-note">${stroke(ICON.bulb)}<span>Prototype: lookups only find the ${D.creators.length} real creators in the demo pack (all groups), not all of Roblox.${tab === "verify" ? " Verification is simulated." : ""}</span></p>`;
     if (tab === "tracking") {
       const followed = D.creators.filter((c) => has(S.followedCreators, creatorKey(c)));
       const suggestions = D.creators.filter((c) => !has(S.followedCreators, creatorKey(c)) && !has(S.ownedCreators, creatorKey(c)))
@@ -1045,13 +1035,13 @@
           <p class="card-sub">Use a public Roblox user ID or group ID, or paste a profile or group link.</p>
           <form class="id-form" id="followForm" novalidate>
             ${segmented("followType", [["user", "User"], ["group", "Group"]], CR.followType)}
-            <input class="input" id="followId" inputmode="numeric" autocomplete="off" placeholder="${CR.followType === "user" ? "User ID, e.g. 1122334455" : "Group ID, e.g. 77001234"}" aria-label="Roblox ${CR.followType} ID" />
+            <input class="input" id="followId" inputmode="numeric" autocomplete="off" placeholder="${CR.followType === "user" ? "User ID" : "Group ID, e.g. 45824230"}" aria-label="Roblox ${CR.followType} ID" />
             <button class="btn btn-contained" type="submit">Follow</button>
           </form>
           <p class="form-error" role="alert">${CR.followError}</p>
         </section>
         <section class="card flush" aria-labelledby="followed-title">
-          <div class="card-head pad"><div><h2 class="card-title" id="followed-title">Following</h2><p class="card-sub">New items from creators you follow, last 7 days</p></div>
+          <div class="card-head pad"><div><h2 class="card-title" id="followed-title">Following</h2><p class="card-sub">Launches from creators you follow</p></div>
             <span class="chip">${followed.length}</span></div>
           ${followed.length ? `<ul class="creator-list">${followed.map((c) => creatorRow(c, "follow")).join("")}</ul>` : empty("You aren't following anyone yet.")}
         </section>
@@ -1090,7 +1080,7 @@
         <p class="card-sub">We'll give you a code to put in the profile or group description. That proves you control it.</p>
         <form class="id-form" id="verifyForm" novalidate>
           ${segmented("verifyType", [["user", "User"], ["group", "Group"]], CR.verifyType)}
-          <input class="input" id="verifyId" inputmode="numeric" autocomplete="off" placeholder="${CR.verifyType === "user" ? "User ID" : "Group ID, e.g. 52209118"}" aria-label="Roblox ${CR.verifyType} ID" />
+          <input class="input" id="verifyId" inputmode="numeric" autocomplete="off" placeholder="${CR.verifyType === "user" ? "User ID" : "Group ID, e.g. 691178010"}" aria-label="Roblox ${CR.verifyType} ID" />
           <button class="btn btn-contained" type="submit">Get code</button>
         </form>
         <p class="form-error" role="alert">${CR.verifyError}</p>
@@ -1123,7 +1113,7 @@
       const p = parseCreatorInput($("#followId").value, CR.followType);
       if (p.error) { CR.followError = p.error; return refresh(); }
       const c = findCreator(p.type, p.id);
-      if (!c) { CR.followType = p.type; CR.followError = `No public Roblox ${p.type} with ID ${p.id} in the sample directory. Try user 1122334455 or group 77001234.`; return refresh(); }
+      if (!c) { CR.followType = p.type; CR.followError = `No ${p.type} with ID ${p.id} in the demo pack. Try group 45824230 (The Dining.) or paste its link.`; return refresh(); }
       const key = creatorKey(c);
       if (has(S.ownedCreators, key)) { CR.followError = `${c.name} is already verified as yours, so you get its alerts already.`; return refresh(); }
       if (has(S.followedCreators, key)) { CR.followError = `You already follow ${c.name}.`; return refresh(); }
@@ -1139,7 +1129,7 @@
       const p = parseCreatorInput($("#verifyId").value, CR.verifyType);
       if (p.error) { CR.verifyError = p.error; return refresh(); }
       const c = findCreator(p.type, p.id);
-      if (!c) { CR.verifyType = p.type; CR.verifyError = `No public Roblox ${p.type} with ID ${p.id} in the sample directory. Try group 52209118 or user 1122334455.`; return refresh(); }
+      if (!c) { CR.verifyType = p.type; CR.verifyError = `No ${p.type} with ID ${p.id} in the demo pack. Try group 691178010 (Dead Stock Supply).`; return refresh(); }
       const key = creatorKey(c);
       if (has(S.ownedCreators, key)) { CR.verifyError = `${c.name} is already verified.`; return refresh(); }
       const pend = { ...S.pending.get() };
@@ -1242,10 +1232,6 @@
   const VS = { query: null, category: "all", error: "", fromParam: null, busy: false };
   const VS_MAX_BYTES = 10 * 1024 * 1024;
   const VS_RESULTS = 12;
-  const thumbStops = (name) => {
-    const h = hash(name) % 360;
-    return [`hsl(${h}, 60%, 55%)`, `hsl(${(h + 55) % 360}, 55%, 36%)`];
-  };
   // Draws an image (or an item's thumbnail gradient) to a small canvas and returns colour features.
   const featureCanvas = document.createElement("canvas");
   featureCanvas.width = featureCanvas.height = 40;
@@ -1273,17 +1259,23 @@
     const smooth = norm.map((x, i) => 0.5 * x + 0.25 * (norm[(i + 17) % 18] + norm[(i + 1) % 18]));
     return { bins: smooth, sat: sSum / n, val: vSum / n, grey: grey / n };
   };
+  // Features of each item's real thumbnail, read once all images have loaded.
   const itemFeatureCache = new Map();
-  const itemFeatures = (it) => {
-    if (!itemFeatureCache.has(it.id)) {
-      const [a, b] = thumbStops(it.name);
-      const g = fctx.createLinearGradient(0, 0, 40, 40); // 135deg, like the card thumbnails
-      g.addColorStop(0, a); g.addColorStop(1, b);
-      fctx.clearRect(0, 0, 40, 40);
-      fctx.fillStyle = g; fctx.fillRect(0, 0, 40, 40);
-      itemFeatureCache.set(it.id, extractFeatures());
-    }
-    return itemFeatureCache.get(it.id);
+  const itemFeatures = (it) => itemFeatureCache.get(it.id) || null;
+  let featuresState = "idle"; // idle → loading → ready | failed
+  const loadItemFeatures = () => {
+    if (featuresState !== "idle") return;
+    featuresState = "loading";
+    Promise.all(items.map((it) => new Promise((done) => {
+      const img = new Image();
+      img.onload = () => { try { itemFeatureCache.set(it.id, imageFeatures(img)); } catch { featuresState = "failed"; } done(); };
+      img.onerror = () => done();
+      img.src = imgSrc(it);
+    }))).then(() => {
+      if (featuresState !== "failed") featuresState = itemFeatureCache.size ? "ready" : "failed";
+      if (VS.pendingItem) { setQueryFromItem(VS.pendingItem); VS.pendingItem = null; }
+      if (current.page === "visual-search") { reflowNext = true; refresh(); }
+    });
   };
   const imageFeatures = (img) => {
     // Centre-crop to a square so wide images aren't squashed.
@@ -1328,28 +1320,32 @@
     if (!it) return;
     if (VS.query && VS.query.url) URL.revokeObjectURL(VS.query.url);
     VS.error = "";
+    if (featuresState !== "ready") { VS.pendingItem = it.id; VS.query = { kind: "item", id: it.id, label: it.name, features: null }; return; }
     VS.query = { kind: "item", id: it.id, label: it.name, features: itemFeatures(it) };
   };
 
   views["visual-search"] = (tab, params) => {
+    loadItemFeatures();
     if (params.like && VS.fromParam !== params.like) { VS.fromParam = params.like; setQueryFromItem(params.like); }
     const q = VS.query;
+    const ready = featuresState === "ready";
     const samples = byIndex.slice(0, 6);
     const preview = !q ? "" : q.kind === "file"
       ? `<img class="vs-preview-img" src="${q.url}" alt="Your search image">`
-      : `<div class="vs-preview-img thumb-like" style="background:linear-gradient(135deg,${thumbStops(q.label).join(",")})"><span class="ic-initials">${esc(initials(q.label))}</span></div>`;
+      : `<span class="vs-preview-img has-img">${itemImg(itemById.get(q.id))}</span>`;
     let results = [];
-    if (q) {
+    if (q && q.features && ready) {
       results = items
         .filter((it) => !(q.kind === "item" && it.id === q.id) && (VS.category === "all" || it.category === VS.category))
+        .filter((it) => itemFeatures(it))
         .map((it) => ({ it, score: similarity(q.features, itemFeatures(it)) }))
         .sort((a, b) => b.score - a.score)
         .slice(0, VS_RESULTS);
     }
-    const swatches = q ? dominantColors(q.features) : [];
+    const swatches = q && q.features ? dominantColors(q.features) : [];
     return `
       ${pageHead("Visual Search", "Pick an image to find UGC items that look similar.")}
-      <p class="demo-note">${stroke(ICON.bulb)}<span>Prototype: matching compares color and tone only, against sample items. Your image stays in your browser and is never uploaded.</span></p>
+      <p class="demo-note">${stroke(ICON.bulb)}<span>Prototype: matching compares color and tone only, against the ${items.length} real demo items' thumbnails. Your image stays in your browser and is never uploaded.</span></p>
       <section class="card vs-picker" aria-labelledby="vs-pick-title">
         <div class="vs-drop${VS.busy ? " busy" : ""}" id="vsDrop" tabindex="0" role="button" aria-describedby="vs-pick-help">
           <input type="file" id="vsFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
@@ -1362,7 +1358,7 @@
         <p class="form-error" role="alert">${esc(VS.error)}</p>
         <div class="vs-samples">
           <span class="muted small">Or search with an item:</span>
-          ${samples.map((it) => `<button type="button" class="vs-sample${q && q.kind === "item" && q.id === it.id ? " on" : ""}" data-vs-item="${it.id}" title="${esc(it.name)}" aria-label="Search with ${esc(it.name)}" style="background:linear-gradient(135deg,${thumbStops(it.name).join(",")})">${esc(initials(it.name))}</button>`).join("")}
+          ${samples.map((it) => `<button type="button" class="vs-sample${q && q.kind === "item" && q.id === it.id ? " on" : ""}" data-vs-item="${it.id}" title="${esc(it.name)}" aria-label="Search with ${esc(it.name)}" >${itemImg(it)}</button>`).join("")}
         </div>
       </section>
       <section class="card flush" aria-labelledby="vs-results-title" aria-live="polite">
@@ -1380,6 +1376,8 @@
         </div>
         <div class="pad-x">
           ${!q ? `<div class="vs-empty">${stroke(NAV_ICONS.visual, 1.4)}<span>No image chosen yet</span></div>`
+            : featuresState === "failed" ? empty("Item thumbnails couldn't be read for matching. Open the site from its web address (not as a local file) and try again.")
+            : !ready ? `<div class="vs-empty">${stroke(NAV_ICONS.visual, 1.4)}<span>Reading item thumbnails…</span></div>`
             : results.length ? cardGrid(results.map(({ it }) => itemCard(it)))
             : empty("No items in this category. Try All categories.")}
         </div>
@@ -1411,6 +1409,36 @@
     const f = [...e.clipboardData.files].find((x) => /^image\//.test(x.type));
     if (f) { e.preventDefault(); setQueryFromFile(f); }
   });
+
+  /* ---------------- About this data ---------------- */
+  views["about-data"] = () => {
+    const cats = Object.entries(D.categories);
+    const bands = ["took_off", "did_ok", "cold"];
+    const count = (c, b) => items.filter((i) => i.category === c && i.outcome === b).length;
+    return `
+      ${pageHead("About this data", "Where the numbers on this site come from.")}
+      <section class="card about">
+        <h2 class="card-title">Real launches</h2>
+        <p>The ${items.length} items are real Roblox UGC launches put on sale ${esc(D.source.releasedBetween.replace("..", " – "))}, from <code>${esc(D.source.file)}</code>. Names, creators, prices, thumbnails and favorite counts are as recorded. ${esc(D.source.note)}</p>
+        <div class="table-wrap about-table"><table class="table">
+          <thead><tr><th scope="col">Category</th>${bands.map((b) => `<th scope="col" class="right">${OUTCOME[b]}</th>`).join("")}<th scope="col" class="right">Typical at 6h / 12h / 24h</th></tr></thead>
+          <tbody>${cats.map(([k, v]) => `<tr><th scope="row">${k}</th>${bands.map((b) => `<td class="num">${count(k, b)}</td>`).join("")}<td class="num">${CHECKPOINTS.map((h) => v.typical[h]).join(" / ")}</td></tr>`).join("")}</tbody>
+        </table></div>
+        <h2 class="card-title">How the numbers are made</h2>
+        <ul class="about-list">
+          <li><b>Favorites</b> are the pack's readings, taken every few hours. Pages show each item as of the snapshot, ${new Date(D.now).toUTCString().slice(5, 22)} UTC, the latest time every item has a reading for.</li>
+          <li><b>Start index</b> is favorites at a checkpoint ÷ the typical (median) launch in the same category at that age, from the pack's <i>vs_typical</i> (6, 12 and 24 hours only). ${esc(D.source.vsTypical || "")}</li>
+          <li><b>Last 24h</b>, theme totals and growth are differences between readings. Alerts are events found in the readings: going on sale, a strong first day, passing a milestone, or two days without new favorites.</li>
+          <li><b>Not in the data</b>: sales, so the site doesn't show any; and anything after the snapshot.</li>
+        </ul>
+        <h2 class="card-title">Demo choices (not real)</h2>
+        <ul class="about-list">
+          <li>Themes group items by hand for the demo and may not fit every item.</li>
+          <li>Which creators you follow, and which are "yours", are set for the demo. Verification is simulated.</li>
+          <li>How items were picked: ${esc(D.source.selection)}.</li>
+        </ul>
+      </section>`;
+  };
 
   /* ---------------- Pages that aren't built yet ---------------- */
   views.placeholder = (page) => `

@@ -1,164 +1,3863 @@
-// Sample data for the Roblox UGC dashboard. All item names, creators, IDs and numbers are fictional.
-window.DATA = (() => {
-  // "Now" for the sample data set. Ages and relative times are computed against this.
-  const now = new Date("2026-12-02T10:00:00+08:00");
-
-  // Per category:
-  //  base  – typical (median) new item: favorites after h hours ≈ base × (h / 24)^0.9
-  //  price – median price of new items in the category, in Robux
-  //  daily – typical favorites per day for an established (30+ day old) item that is still gaining
-  const categories = {
-    Hats: { base: 700, price: 60, daily: 1200 },
-    Hair: { base: 900, price: 55, daily: 1500 },
-    Face: { base: 500, price: 40, daily: 800 },
-    Neck: { base: 350, price: 30, daily: 400 },
-    Shoulder: { base: 300, price: 55, daily: 500 },
-    Back: { base: 450, price: 50, daily: 900 },
-    Waist: { base: 250, price: 40, daily: 350 },
-    Shirts: { base: 400, price: 5, daily: 700 },
-    Pants: { base: 300, price: 5, daily: 500 },
-    Bundles: { base: 1200, price: 200, daily: 1800 },
-  };
-
-  // Public Roblox creators known to the sample directory.
-  // followed: followed at start · owned: verified as yours at start
-  const creators = [
-    { type: "group", robloxId: 33412870, name: "MochiMade", followed: true },
-    { type: "user", robloxId: 1849230561, name: "HairByKai", followed: true },
-    { type: "group", robloxId: 17765402, name: "GlitterBlox", followed: true },
-    { type: "group", robloxId: 9981234, name: "NeonForge", followed: true },
-    { type: "group", robloxId: 52209118, name: "Pondering Co." },
-    { type: "user", robloxId: 2650033187, name: "VelvetVoid" },
-    { type: "group", robloxId: 41120987, name: "Halo Studio" },
-    { type: "group", robloxId: 30111456, name: "ThreadLab" },
-    { type: "group", robloxId: 12873345, name: "Spellbound" },
-    { type: "group", robloxId: 15550872, name: "Royal Thread" },
-    { type: "group", robloxId: 28800113, name: "Bushido Works" },
-    { type: "user", robloxId: 3301184420, name: "Purrfect" },
-    { type: "user", robloxId: 1122334455, name: "LunaStitch" },
-    { type: "group", robloxId: 77001234, name: "Starfall Wear" },
-    { type: "group", robloxId: 34567012, name: "PixelPetal Studio", owned: true },
-  ];
-
-  // Market-wide totals for UGC items put on sale in the last 7 days vs. the 7 days before.
-  const market = {
-    releases: { cur: 9860, prev: 9120 },
-    favorites: { cur: 18400000, prev: 16200000 },
-    sales: { cur: 3120000, prev: 2890000 }, // estimated
-    beatShare: { cur: 0.174, prev: 0.161 }, // share of new items with start index > 1
-  };
-
-  // New items (on sale for 7 days or less).
-  // id, name, creator, category, hours on sale, favorites, estimated sales, price (R$)
-  const newItems = [
-    [101, "Strawberry Bunny Hood", "MochiMade", "Hats", 144, 48200, 9600, 75],
-    [102, "Messy Wolf Cut (Black)", "HairByKai", "Hair", 96, 27400, 6100, 60],
-    [103, "Y2K Star Shades", "GlitterBlox", "Face", 120, 15800, 4200, 45],
-    [104, "Mini Frog Backpack", "Pondering Co.", "Back", 72, 8600, 1900, 50],
-    [105, "Cyber Ronin Set", "NeonForge", "Bundles", 168, 38500, 3100, 250],
-    [106, "Goth Lace Choker", "VelvetVoid", "Neck", 48, 3100, 820, 30],
-    [107, "Angel Wing Shoulder Pals", "Halo Studio", "Shoulder", 144, 6900, 1500, 65],
-    [108, "Cozy Oversized Hoodie", "ThreadLab", "Shirts", 96, 5400, 2600, 5],
-    [109, "Pastel Pigtails", "HairByKai", "Hair", 120, 10900, 2300, 55],
-    [110, "Witch Hat Deluxe", "Spellbound", "Hats", 72, 4800, 700, 80],
-    [111, "Heart Blush", "GlitterBlox", "Face", 168, 6400, 1800, 25],
-    [112, "Mecha Wings", "NeonForge", "Back", 48, 1700, 260, 90],
-    [113, "Baggy Cargo Pants", "ThreadLab", "Pants", 144, 2700, 1400, 5],
-    [114, "Tiny Gold Crown", "Royal Thread", "Hats", 24, 820, 110, 70],
-    [115, "Samurai Pack", "Bushido Works", "Bundles", 120, 4600, 380, 180],
-    [116, "Cat Tail Belt", "Purrfect", "Waist", 144, 1100, 240, 40],
-    [117, "Petal Fairy Wings", "PixelPetal Studio", "Back", 50, 2900, 520, 60],
-    [118, "Sakura Bob", "PixelPetal Studio", "Hair", 5, 640, 90, 50],
-    [119, "Bloom Crown", "PixelPetal Studio", "Hats", 92, 3300, 600, 70],
-    [120, "Moonlit Knit Sweater", "LunaStitch", "Shirts", 30, 1800, 900, 5],
-    [121, "Comet Trail Aura", "Starfall Wear", "Back", 11, 1250, 140, 85],
-    [122, "Neon Visor", "NeonForge", "Face", 20, 2100, 380, 45],
-  ];
-
-  // Older items that still show up among the 24h gainers.
-  // id, name, creator, category, days on sale, favorites, favorites gained in the last 24h, estimated sales, price (R$)
-  const establishedItems = [
-    [201, "Classic Cat Ears", "MochiMade", "Hats", 410, 1250000, 9800, 210000, 40],
-    [202, "Fluffy Side Part", "HairByKai", "Hair", 220, 640000, 7400, 118000, 55],
-    [203, "Valkyrie Wings", "Halo Studio", "Back", 690, 2100000, 6900, 260000, 120],
-    [204, "Chrome Battle Visor", "NeonForge", "Face", 95, 310000, 5200, 51000, 60],
-    [205, "Y2K Butterfly Clips", "GlitterBlox", "Hair", 150, 480000, 4100, 97000, 35],
-    [206, "Oversized Denim Jacket", "ThreadLab", "Shirts", 330, 820000, 3600, 240000, 5],
-    [207, "Bear Ear Beanie", "LunaStitch", "Hats", 40, 96000, 1450, 18000, 45],
-    [208, "Shaggy Mullet", "HairByKai", "Hair", 60, 154000, 1380, 31000, 55],
-    [209, "Wolf Cut (Silver)", "Starfall Wear", "Hair", 25, 61000, 1240, 12500, 60],
-    [210, "Chunky Star Choker", "GlitterBlox", "Neck", 80, 72000, 980, 15000, 30],
-    [211, "Bunny Buns", "Purrfect", "Hair", 45, 88000, 1310, 17000, 50],
-    [212, "Twin Tails (Pink)", "LunaStitch", "Hair", 120, 205000, 1120, 44000, 55],
-    [213, "Velvet Royal Cape", "Royal Thread", "Back", 70, 54000, 760, 8200, 90],
-    [214, "Dino Backpack", "Pondering Co.", "Back", 150, 310000, 1420, 52000, 45],
-    [215, "Bear Plush Backpack", "MochiMade", "Back", 35, 47000, 1180, 9100, 55],
-    [216, "Strawberry Mini Bag", "Purrfect", "Back", 20, 26000, 870, 5200, 40],
-  ];
-
-  // Cumulative favorites at the end of each full day on sale, where we have exact numbers.
-  const curves = {
-    101: [3200, 8900, 16800, 26500, 37100, 48200],
-  };
-  // Shape of the favorites curve between known points: >1 means growth is speeding up, <1 slowing down.
-  const curveShape = { 109: 0.8, 119: 0.75 };
-
-  // Typical share of favorites that turn into purchases (estimated sales ÷ favorites) for a new item.
-  const typicalConversion = 0.12;
-
-  // Alerts. Who an alert is for comes from the item: items by your verified creators are "My items",
-  // everything else is shown because you follow the creator or the item.
-  const alerts = [
-    { id: "a1", type: "spike", itemId: 101, at: "2026-12-02T08:40:00+08:00", read: false,
-      text: "Strawberry Bunny Hood gained 11,100 favorites in 24 hours, 21× a typical new hat over the same period" },
-    { id: "a2", type: "spike", itemId: 118, at: "2026-12-02T09:30:00+08:00", read: false,
-      text: "Sakura Bob reached 640 favorites in its first 5 hours, 2.9× a typical new hair item" },
-    { id: "a3", type: "rank", itemId: 103, at: "2026-12-02T06:15:00+08:00", read: false,
-      text: "Y2K Star Shades entered the top 3 Strongest starts" },
-    { id: "a4", type: "new", itemId: 122, at: "2026-12-01T14:00:00+08:00", read: false,
-      text: "NeonForge put Neon Visor on sale (Face, 45 R$)" },
-    { id: "a5", type: "milestone", itemId: 105, at: "2026-12-01T21:30:00+08:00", read: true,
-      text: "Cyber Ronin Set passed an estimated 3,000 sales" },
-    { id: "a6", type: "milestone", itemId: 117, at: "2026-12-01T19:10:00+08:00", read: false,
-      text: "Petal Fairy Wings passed 2,500 favorites, 3.3× a typical new back accessory" },
-    { id: "a7", type: "drop", itemId: 119, at: "2026-12-01T11:00:00+08:00", read: true,
-      text: "Bloom Crown gained fewer favorites than the day before for the second day in a row" },
-    { id: "a8", type: "drop", itemId: 109, at: "2026-12-01T09:20:00+08:00", read: true,
-      text: "Pastel Pigtails is gaining favorites more slowly each day since its first day" },
-    { id: "a9", type: "new", itemId: 102, at: "2026-11-28T10:00:00+08:00", read: true,
-      text: "HairByKai put Messy Wolf Cut (Black) on sale (Hair, 60 R$)" },
-    { id: "a10", type: "new", itemId: 118, at: "2026-12-02T05:00:00+08:00", read: true,
-      text: "Sakura Bob is on sale. Its first performance check is at 6 hours." },
-  ];
-
-  // Themes.
-  //  daily    – new favorites per day on new items in the theme, last 3 days (oldest → newest)
-  //  releases – new items in the theme over the last 3 days
-  //  week     – [previous 7 days, last 7 days] for new listings and favorites on new items
-  const themes = [
-    { name: "Cute animal hoods", itemIds: [101, 116, 201, 207], releases: 412, daily: [182000, 236000, 301000],
-      week: { releases: [700, 860], favorites: [1210000, 1860000] } },
-    { name: "Messy short hair", itemIds: [102, 202, 208, 209], releases: 655, daily: [210000, 251000, 290000],
-      week: { releases: [1180, 1420], favorites: [1520000, 1790000] } },
-    { name: "Y2K accessories", itemIds: [103, 111, 205, 210], releases: 298, daily: [96000, 112000, 128000],
-      week: { releases: [540, 610], favorites: [640000, 812000] } },
-    { name: "Angelic wings", itemIds: [107, 117, 121, 203], releases: 264, daily: [70500, 79000, 91200],
-      week: { releases: [460, 480], favorites: [455000, 566000] } },
-    { name: "Kawaii hairstyles", itemIds: [109, 118, 211, 212], releases: 310, daily: [64000, 73500, 80100],
-      week: { releases: [500, 515], favorites: [402000, 470000] } },
-    { name: "Royal & regal", itemIds: [114, 119, 110, 213], releases: 150, daily: [30500, 33800, 36900],
-      week: { releases: [260, 250], favorites: [205000, 232000] } },
-    { name: "Mini backpacks", itemIds: [104, 214, 215, 216], releases: 241, daily: [61000, 66000, 73000],
-      week: { releases: [420, 470], favorites: [390000, 446000] } },
-    { name: "Cyber mecha", itemIds: [105, 112, 122, 204], releases: 187, daily: [88000, 90500, 93800],
-      week: { releases: [300, 390], favorites: [560000, 602000] } },
-    { name: "Cozy streetwear", itemIds: [108, 113, 120, 206], releases: 980, daily: [150000, 149000, 157000],
-      week: { releases: [1650, 1820], favorites: [980000, 1030000] } },
-    { name: "Gothic lace", itemIds: [106], releases: 220, daily: [54000, 53200, 55100],
-      week: { releases: [380, 400], favorites: [350000, 338000] } },
-    { name: "Warrior sets", itemIds: [115], releases: 90, daily: [21000, 20100, 19800],
-      week: { releases: [150, 170], favorites: [140000, 131000] } },
-  ];
-
-  return { now, categories, creators, market, newItems, establishedItems, curves, curveShape, typicalConversion, alerts, themes };
-})();
+// Real Roblox UGC launch data from the RoScout demo pack (collector-20261124-2123.db).
+// Generated by build_demo_data.py. Items and images belong to their creators.
+// Themes, followed creators and "your" creators are arbitrary demo groupings.
+window.DATA = {
+ "source": {
+  "file": "collector-20261124-2123.db",
+  "releasedBetween": "2026-11-09..2026-11-15",
+  "note": "Favorites are a public interest signal, not sales. Items and images belong to their creators.",
+  "selection": "4 per category per outcome band (took_off: 100+ favorites in 7 days, did_ok: 10-99, cold: <10); took_off items must still grow after day one and after day three (7-day favorites >= 1.3x 24 h and >= 1.1x 3 days); took_off/did_ok items get no more than 60% of their week from one step between readings; prices above 10,000 R$ (placeholder prices) excluded; limited and bought-looking items excluded; one item per creator; random seed 7",
+  "vsTypical": "vs_typical: favorites at the checkpoint vs a typical launch of the same category at that age (exp of the log1p difference)."
+ },
+ "now": "2026-11-16T17:00:00Z",
+ "categories": {
+  "Backgrounds": {
+   "key": "background",
+   "typical": {
+    "6": 1.041,
+    "12": 1.469,
+    "24": 1.857
+   },
+   "medianPrice": 200.0,
+   "count": 12
+  },
+  "Hair": {
+   "key": "hair",
+   "typical": {
+    "6": 0.51,
+    "12": 0.923,
+    "24": 1.016
+   },
+   "medianPrice": 65,
+   "count": 11
+  },
+  "Hats": {
+   "key": "hat",
+   "typical": {
+    "6": 0.37,
+    "12": 0.562,
+    "24": 0.711
+   },
+   "medianPrice": 95,
+   "count": 11
+  }
+ },
+ "creators": [
+  {
+   "type": "group",
+   "robloxId": 33895516,
+   "name": "Tim Prime",
+   "followed": true,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 461236253,
+   "name": "super kewl group wow",
+   "followed": true,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 45824230,
+   "name": "The Dining.",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 661691209,
+   "name": "#borax",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 663227159,
+   "name": "Anime Fashion.",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 54759509,
+   "name": "$TRIKR FOOTBALL",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 58009683,
+   "name": "SIN'S UGC",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 1091078729,
+   "name": "tell your world",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 281409789,
+   "name": "Tenor's Backgrounds",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 14909693,
+   "name": "Anomaly UGC",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 33910998,
+   "name": "19:58",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 14005837,
+   "name": "anomy",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 975307012,
+   "name": "꩜ .ᐟGʀᴀᴘᴇ sᴛᴏʀᴇ",
+   "followed": false,
+   "owned": true
+  },
+  {
+   "type": "group",
+   "robloxId": 32775435,
+   "name": "AW SALON",
+   "followed": true,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 35463796,
+   "name": "#Letkiu",
+   "followed": false,
+   "owned": true
+  },
+  {
+   "type": "group",
+   "robloxId": 122288849,
+   "name": ".amu",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 423680936,
+   "name": "loppie",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 35283630,
+   "name": "QueensHairs",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 17025439,
+   "name": "SMIRCHED",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 907522610,
+   "name": "Skypieaa",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 35538136,
+   "name": "Ved's UGC",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 521588232,
+   "name": "9whyy",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 724329397,
+   "name": "T&P Club | Twintails & Ponytails",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 676502529,
+   "name": "Redd Head Studio",
+   "followed": true,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 651448243,
+   "name": "KYEIZENN STUDIO",
+   "followed": true,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 641033653,
+   "name": "STARORGANIZAÇÃO",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 5973863,
+   "name": "BooBooBuy",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 691178010,
+   "name": "Dead Stock Supply",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 35122762,
+   "name": "Mia's Home",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 380551484,
+   "name": "UGC and THINGS",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 217287955,
+   "name": "ouches",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 223894825,
+   "name": "DaBLK",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 2553398,
+   "name": "SCREAM QUEENS®",
+   "followed": false,
+   "owned": false
+  },
+  {
+   "type": "group",
+   "robloxId": 184054571,
+   "name": "._.__>",
+   "followed": false,
+   "owned": false
+  }
+ ],
+ "items": [
+  {
+   "id": 88894631111032,
+   "name": "Christmas Warrior Cat Snow Winter Night Background",
+   "creator": "Tim Prime",
+   "creatorId": 33895516,
+   "creatorType": "group",
+   "category": "Backgrounds",
+   "price": 200,
+   "released": "2026-11-14T09:18:24Z",
+   "outcome": "took_off",
+   "checkpoints": {
+    "6": {
+     "favorites": 74,
+     "vs": 36.8
+    },
+    "12": {
+     "favorites": 95,
+     "vs": 38.89
+    },
+    "24": {
+     "favorites": 95,
+     "vs": 33.66
+    }
+   },
+   "curve": [
+    [
+     1.06,
+     22
+    ],
+    [
+     2.23,
+     41
+    ],
+    [
+     3.82,
+     69
+    ],
+    [
+     5.82,
+     74
+    ],
+    [
+     7.73,
+     85
+    ],
+    [
+     9.73,
+     93
+    ],
+    [
+     11.82,
+     95
+    ],
+    [
+     13.73,
+     95
+    ],
+    [
+     15.73,
+     95
+    ],
+    [
+     17.73,
+     95
+    ],
+    [
+     19.73,
+     95
+    ],
+    [
+     21.73,
+     95
+    ],
+    [
+     23.73,
+     95
+    ],
+    [
+     33.73,
+     139
+    ],
+    [
+     45.82,
+     154
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/88894631111032",
+   "image": "images/88894631111032.png"
+  },
+  {
+   "id": 90532557495253,
+   "name": "Neon City Sunset",
+   "creator": "super kewl group wow",
+   "creatorId": 461236253,
+   "creatorType": "group",
+   "category": "Backgrounds",
+   "price": 200,
+   "released": "2026-11-13T07:48:48Z",
+   "outcome": "took_off",
+   "checkpoints": {
+    "6": {
+     "favorites": 150,
+     "vs": 74.1
+    },
+    "12": {
+     "favorites": null,
+     "vs": null
+    },
+    "24": {
+     "favorites": 711,
+     "vs": 249.64
+    }
+   },
+   "curve": [
+    [
+     1.32,
+     20
+    ],
+    [
+     6.38,
+     150
+    ],
+    [
+     15.38,
+     472
+    ],
+    [
+     23.24,
+     707
+    ],
+    [
+     24.72,
+     711
+    ],
+    [
+     30.22,
+     769
+    ],
+    [
+     42.22,
+     1112
+    ],
+    [
+     54.22,
+     1194
+    ],
+    [
+     66.22,
+     1343
+    ],
+    [
+     78.22,
+     1392
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/90532557495253",
+   "image": "images/90532557495253.png"
+  },
+  {
+   "id": 129241811550718,
+   "name": "Snowy Winter Forest Night",
+   "creator": "The Dining.",
+   "creatorId": 45824230,
+   "creatorType": "group",
+   "category": "Backgrounds",
+   "price": 200,
+   "released": "2026-11-13T02:48:56Z",
+   "outcome": "took_off",
+   "checkpoints": {
+    "6": {
+     "favorites": 27,
+     "vs": 13.74
+    },
+    "12": {
+     "favorites": 27,
+     "vs": 11.34
+    },
+    "24": {
+     "favorites": 27,
+     "vs": 9.82
+    }
+   },
+   "curve": [
+    [
+     1.38,
+     8
+    ],
+    [
+     6.26,
+     27
+    ],
+    [
+     14.38,
+     27
+    ],
+    [
+     22.38,
+     27
+    ],
+    [
+     28.24,
+     27
+    ],
+    [
+     30.22,
+     27
+    ],
+    [
+     42.31,
+     28
+    ],
+    [
+     54.22,
+     28
+    ],
+    [
+     66.22,
+     31
+    ],
+    [
+     78.22,
+     33
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/129241811550718",
+   "image": "images/129241811550718.png"
+  },
+  {
+   "id": 120556941180803,
+   "name": "Lamine Yamal FC Barcelona",
+   "creator": "#borax",
+   "creatorId": 661691209,
+   "creatorType": "group",
+   "category": "Backgrounds",
+   "price": 200,
+   "released": "2026-11-14T00:24:02Z",
+   "outcome": "took_off",
+   "checkpoints": {
+    "6": {
+     "favorites": 36,
+     "vs": 18.16
+    },
+    "12": {
+     "favorites": 39,
+     "vs": 16.2
+    },
+    "24": {
+     "favorites": 100,
+     "vs": 35.41
+    }
+   },
+   "curve": [
+    [
+     2.2,
+     13
+    ],
+    [
+     6.66,
+     36
+    ],
+    [
+     8.13,
+     37
+    ],
+    [
+     9.97,
+     39
+    ],
+    [
+     11.63,
+     39
+    ],
+    [
+     13.63,
+     39
+    ],
+    [
+     15.63,
+     39
+    ],
+    [
+     17.63,
+     49
+    ],
+    [
+     19.63,
+     52
+    ],
+    [
+     21.72,
+     52
+    ],
+    [
+     23.63,
+     100
+    ],
+    [
+     27.63,
+     112
+    ],
+    [
+     39.73,
+     137
+    ],
+    [
+     51.72,
+     143
+    ],
+    [
+     63.63,
+     143
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/120556941180803",
+   "image": "images/120556941180803.png"
+  },
+  {
+   "id": 105206465827870,
+   "name": "Jujutsu Toji Background",
+   "creator": "Anime Fashion.",
+   "creatorId": 663227159,
+   "creatorType": "group",
+   "category": "Backgrounds",
+   "price": 200,
+   "released": "2026-11-10T17:40:36Z",
+   "outcome": "did_ok",
+   "checkpoints": {
+    "6": {
+     "favorites": 2,
+     "vs": 1.47
+    },
+    "12": {
+     "favorites": 2,
+     "vs": 1.22
+    },
+    "24": {
+     "favorites": 3,
+     "vs": 1.4
+    }
+   },
+   "curve": [
+    [
+     1.86,
+     1
+    ],
+    [
+     6.39,
+     2
+    ],
+    [
+     14.39,
+     2
+    ],
+    [
+     22.39,
+     3
+    ],
+    [
+     30.39,
+     3
+    ],
+    [
+     38.39,
+     3
+    ],
+    [
+     46.36,
+     4
+    ],
+    [
+     54.39,
+     4
+    ],
+    [
+     62.39,
+     5
+    ],
+    [
+     70.36,
+     5
+    ],
+    [
+     78.39,
+     5
+    ],
+    [
+     86.86,
+     5
+    ],
+    [
+     90.36,
+     5
+    ],
+    [
+     102.36,
+     5
+    ],
+    [
+     114.36,
+     9
+    ],
+    [
+     126.36,
+     10
+    ],
+    [
+     138.36,
+     10
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/105206465827870",
+   "image": "images/105206465827870.png"
+  },
+  {
+   "id": 74489075911202,
+   "name": "NEYMAR...",
+   "creator": "$TRIKR FOOTBALL",
+   "creatorId": 54759509,
+   "creatorType": "group",
+   "category": "Backgrounds",
+   "price": 200,
+   "released": "2026-11-14T16:54:27Z",
+   "outcome": "did_ok",
+   "checkpoints": {
+    "6": {
+     "favorites": 7,
+     "vs": 3.93
+    },
+    "12": {
+     "favorites": 7,
+     "vs": 3.24
+    },
+    "24": {
+     "favorites": 7,
+     "vs": 2.8
+    }
+   },
+   "curve": [
+    [
+     4.22,
+     7
+    ],
+    [
+     5.21,
+     7
+    ],
+    [
+     7.13,
+     7
+    ],
+    [
+     9.13,
+     7
+    ],
+    [
+     11.13,
+     7
+    ],
+    [
+     13.13,
+     7
+    ],
+    [
+     15.13,
+     7
+    ],
+    [
+     17.22,
+     7
+    ],
+    [
+     19.13,
+     7
+    ],
+    [
+     21.13,
+     7
+    ],
+    [
+     23.22,
+     7
+    ],
+    [
+     33.13,
+     7
+    ],
+    [
+     45.13,
+     7
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/74489075911202",
+   "image": "images/74489075911202.png"
+  },
+  {
+   "id": 120559583521483,
+   "name": "Chief Keef Love Sosa Song Background",
+   "creator": "SIN'S UGC",
+   "creatorId": 58009683,
+   "creatorType": "group",
+   "category": "Backgrounds",
+   "price": 200,
+   "released": "2026-11-11T08:49:23Z",
+   "outcome": "did_ok",
+   "checkpoints": {
+    "6": {
+     "favorites": 1,
+     "vs": 0.98
+    },
+    "12": {
+     "favorites": 3,
+     "vs": 1.62
+    },
+    "24": {
+     "favorites": 3,
+     "vs": 1.4
+    }
+   },
+   "curve": [
+    [
+     1.71,
+     1
+    ],
+    [
+     6.21,
+     1
+    ],
+    [
+     14.21,
+     3
+    ],
+    [
+     22.21,
+     3
+    ],
+    [
+     30.24,
+     4
+    ],
+    [
+     38.29,
+     4
+    ],
+    [
+     46.24,
+     4
+    ],
+    [
+     54.34,
+     4
+    ],
+    [
+     62.29,
+     4
+    ],
+    [
+     70.23,
+     5
+    ],
+    [
+     78.3,
+     5
+    ],
+    [
+     90.21,
+     5
+    ],
+    [
+     102.21,
+     8
+    ],
+    [
+     114.21,
+     9
+    ],
+    [
+     126.21,
+     10
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/120559583521483",
+   "image": "images/120559583521483.png"
+  },
+  {
+   "id": 131692946126195,
+   "name": "totono niche rooftop cute japan school background",
+   "creator": "tell your world",
+   "creatorId": 1091078729,
+   "creatorType": "group",
+   "category": "Backgrounds",
+   "price": 200,
+   "released": "2026-11-13T06:54:21Z",
+   "outcome": "did_ok",
+   "checkpoints": {
+    "6": {
+     "favorites": 3,
+     "vs": 1.96
+    },
+    "12": {
+     "favorites": 3,
+     "vs": 1.62
+    },
+    "24": {
+     "favorites": 4,
+     "vs": 1.75
+    }
+   },
+   "curve": [
+    [
+     2.22,
+     2
+    ],
+    [
+     5.22,
+     3
+    ],
+    [
+     13.44,
+     3
+    ],
+    [
+     24.15,
+     4
+    ],
+    [
+     25.63,
+     4
+    ],
+    [
+     33.13,
+     5
+    ],
+    [
+     45.13,
+     6
+    ],
+    [
+     57.22,
+     8
+    ],
+    [
+     69.22,
+     9
+    ],
+    [
+     81.13,
+     10
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/131692946126195",
+   "image": "images/131692946126195.png"
+  },
+  {
+   "id": 102639280759474,
+   "name": "Miku Halloween Devil Blue Stripes Vocaloid",
+   "creator": "Tenor's Backgrounds",
+   "creatorId": 281409789,
+   "creatorType": "group",
+   "category": "Backgrounds",
+   "price": 200,
+   "released": "2026-11-13T19:04:01Z",
+   "outcome": "cold",
+   "checkpoints": {
+    "6": {
+     "favorites": 2,
+     "vs": 1.47
+    },
+    "12": {
+     "favorites": 3,
+     "vs": 1.62
+    },
+    "24": {
+     "favorites": 3,
+     "vs": 1.4
+    }
+   },
+   "curve": [
+    [
+     2.75,
+     1
+    ],
+    [
+     4.58,
+     2
+    ],
+    [
+     11.99,
+     3
+    ],
+    [
+     13.47,
+     3
+    ],
+    [
+     15.3,
+     3
+    ],
+    [
+     16.97,
+     3
+    ],
+    [
+     18.97,
+     3
+    ],
+    [
+     20.97,
+     3
+    ],
+    [
+     22.97,
+     3
+    ],
+    [
+     27.05,
+     3
+    ],
+    [
+     39.06,
+     3
+    ],
+    [
+     50.97,
+     4
+    ],
+    [
+     63.06,
+     4
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/102639280759474",
+   "image": "images/102639280759474.png"
+  },
+  {
+   "id": 129576408113883,
+   "name": "Christmas",
+   "creator": "Anomaly UGC",
+   "creatorId": 14909693,
+   "creatorType": "group",
+   "category": "Backgrounds",
+   "price": 200,
+   "released": "2026-11-11T00:29:25Z",
+   "outcome": "cold",
+   "checkpoints": {
+    "6": {
+     "favorites": 0,
+     "vs": 0.49
+    },
+    "12": {
+     "favorites": null,
+     "vs": null
+    },
+    "24": {
+     "favorites": 0,
+     "vs": 0.35
+    }
+   },
+   "curve": [
+    [
+     5.04,
+     0
+    ],
+    [
+     7.57,
+     0
+    ],
+    [
+     15.63,
+     0
+    ],
+    [
+     23.57,
+     0
+    ],
+    [
+     31.57,
+     0
+    ],
+    [
+     39.54,
+     0
+    ],
+    [
+     47.57,
+     0
+    ],
+    [
+     55.57,
+     0
+    ],
+    [
+     63.59,
+     0
+    ],
+    [
+     71.57,
+     0
+    ],
+    [
+     80.04,
+     0
+    ],
+    [
+     87.54,
+     0
+    ],
+    [
+     99.54,
+     2
+    ],
+    [
+     111.64,
+     2
+    ],
+    [
+     123.63,
+     2
+    ],
+    [
+     135.54,
+     2
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/129576408113883",
+   "image": "images/129576408113883.png"
+  },
+  {
+   "id": 77756298070904,
+   "name": "vkei niche archive emo outfit background",
+   "creator": "19:58",
+   "creatorId": 33910998,
+   "creatorType": "group",
+   "category": "Backgrounds",
+   "price": 200,
+   "released": "2026-11-11T02:20:04Z",
+   "outcome": "cold",
+   "checkpoints": {
+    "6": {
+     "favorites": 3,
+     "vs": 1.96
+    },
+    "12": {
+     "favorites": null,
+     "vs": null
+    },
+    "24": {
+     "favorites": 3,
+     "vs": 1.4
+    }
+   },
+   "curve": [
+    [
+     1.73,
+     1
+    ],
+    [
+     7.79,
+     3
+    ],
+    [
+     15.73,
+     3
+    ],
+    [
+     23.83,
+     3
+    ],
+    [
+     31.74,
+     4
+    ],
+    [
+     39.7,
+     5
+    ],
+    [
+     47.73,
+     5
+    ],
+    [
+     55.73,
+     5
+    ],
+    [
+     63.73,
+     6
+    ],
+    [
+     71.74,
+     6
+    ],
+    [
+     80.03,
+     6
+    ],
+    [
+     87.7,
+     7
+    ],
+    [
+     99.7,
+     7
+    ],
+    [
+     111.7,
+     7
+    ],
+    [
+     123.79,
+     7
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/77756298070904",
+   "image": "images/77756298070904.png"
+  },
+  {
+   "id": 139694004244849,
+   "name": "Dark Ethereal Lake",
+   "creator": "anomy",
+   "creatorId": 14005837,
+   "creatorType": "group",
+   "category": "Backgrounds",
+   "price": 200,
+   "released": "2026-11-15T11:45:48Z",
+   "outcome": "cold",
+   "checkpoints": {
+    "6": {
+     "favorites": 1,
+     "vs": 0.98
+    },
+    "12": {
+     "favorites": 1,
+     "vs": 0.81
+    },
+    "24": {
+     "favorites": 1,
+     "vs": 0.7
+    }
+   },
+   "curve": [
+    [
+     1.36,
+     0
+    ],
+    [
+     2.27,
+     1
+    ],
+    [
+     4.36,
+     1
+    ],
+    [
+     6.27,
+     1
+    ],
+    [
+     8.27,
+     1
+    ],
+    [
+     10.27,
+     1
+    ],
+    [
+     12.27,
+     1
+    ],
+    [
+     14.27,
+     1
+    ],
+    [
+     16.36,
+     1
+    ],
+    [
+     18.36,
+     1
+    ],
+    [
+     20.27,
+     1
+    ],
+    [
+     22.36,
+     1
+    ],
+    [
+     26.27,
+     1
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/139694004244849",
+   "image": "images/139694004244849.png"
+  },
+  {
+   "id": 72071841589326,
+   "name": "Kirara Hoshi Black Hair ( Jujutsu Kaisen )",
+   "creator": "꩜ .ᐟGʀᴀᴘᴇ sᴛᴏʀᴇ",
+   "creatorId": 975307012,
+   "creatorType": "group",
+   "category": "Hair",
+   "price": 65,
+   "released": "2026-11-11T23:20:54Z",
+   "outcome": "took_off",
+   "checkpoints": {
+    "6": {
+     "favorites": 3,
+     "vs": 2.65
+    },
+    "12": {
+     "favorites": null,
+     "vs": null
+    },
+    "24": {
+     "favorites": 19,
+     "vs": 9.92
+    }
+   },
+   "curve": [
+    [
+     3.19,
+     0
+    ],
+    [
+     7.73,
+     3
+    ],
+    [
+     15.71,
+     4
+    ],
+    [
+     23.76,
+     19
+    ],
+    [
+     31.76,
+     20
+    ],
+    [
+     39.87,
+     20
+    ],
+    [
+     47.76,
+     20
+    ],
+    [
+     55.71,
+     59
+    ],
+    [
+     60.19,
+     63
+    ],
+    [
+     71.69,
+     63
+    ],
+    [
+     83.69,
+     63
+    ],
+    [
+     95.69,
+     63
+    ],
+    [
+     107.69,
+     97
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/72071841589326",
+   "image": "images/72071841589326.png"
+  },
+  {
+   "id": 98816842293313,
+   "name": "Short Baddie Layered Pony (Black v2)",
+   "creator": "AW SALON",
+   "creatorId": 32775435,
+   "creatorType": "group",
+   "category": "Hair",
+   "price": 65,
+   "released": "2026-11-14T16:37:38Z",
+   "outcome": "took_off",
+   "checkpoints": {
+    "6": {
+     "favorites": 3,
+     "vs": 2.65
+    },
+    "12": {
+     "favorites": 4,
+     "vs": 2.6
+    },
+    "24": {
+     "favorites": 4,
+     "vs": 2.48
+    }
+   },
+   "curve": [
+    [
+     4.5,
+     2
+    ],
+    [
+     6.41,
+     3
+    ],
+    [
+     8.41,
+     3
+    ],
+    [
+     10.41,
+     4
+    ],
+    [
+     12.41,
+     4
+    ],
+    [
+     14.41,
+     4
+    ],
+    [
+     16.41,
+     4
+    ],
+    [
+     18.41,
+     4
+    ],
+    [
+     20.5,
+     4
+    ],
+    [
+     22.41,
+     4
+    ],
+    [
+     32.41,
+     4
+    ],
+    [
+     44.41,
+     4
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/98816842293313",
+   "image": "images/98816842293313.png"
+  },
+  {
+   "id": 78034444539703,
+   "name": "Black Messy Emo Hair",
+   "creator": "#Letkiu",
+   "creatorId": 35463796,
+   "creatorType": "group",
+   "category": "Hair",
+   "price": 65,
+   "released": "2026-11-10T23:01:56Z",
+   "outcome": "took_off",
+   "checkpoints": {
+    "6": {
+     "favorites": 29,
+     "vs": 19.86
+    },
+    "12": {
+     "favorites": 69,
+     "vs": 36.47
+    },
+    "24": {
+     "favorites": 79,
+     "vs": 39.69
+    }
+   },
+   "curve": [
+    [
+     5.03,
+     0
+    ],
+    [
+     6.05,
+     29
+    ],
+    [
+     14.03,
+     69
+    ],
+    [
+     22.03,
+     79
+    ],
+    [
+     30.03,
+     79
+    ],
+    [
+     38.03,
+     79
+    ],
+    [
+     46.17,
+     79
+    ],
+    [
+     54.08,
+     117
+    ],
+    [
+     62.03,
+     147
+    ],
+    [
+     70.08,
+     149
+    ],
+    [
+     79.97,
+     149
+    ],
+    [
+     83.33,
+     149
+    ],
+    [
+     94.09,
+     149
+    ],
+    [
+     106.0,
+     322
+    ],
+    [
+     118.0,
+     476
+    ],
+    [
+     130.01,
+     489
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/78034444539703",
+   "image": "images/78034444539703.png"
+  },
+  {
+   "id": 114689831751202,
+   "name": "Dolly Black Long Messy Pigtails",
+   "creator": ".amu",
+   "creatorId": 122288849,
+   "creatorType": "group",
+   "category": "Hair",
+   "price": 65,
+   "released": "2026-11-12T00:33:18Z",
+   "outcome": "did_ok",
+   "checkpoints": {
+    "6": {
+     "favorites": 3,
+     "vs": 2.65
+    },
+    "12": {
+     "favorites": 3,
+     "vs": 2.08
+    },
+    "24": {
+     "favorites": 4,
+     "vs": 2.48
+    }
+   },
+   "curve": [
+    [
+     1.61,
+     1
+    ],
+    [
+     5.66,
+     3
+    ],
+    [
+     13.53,
+     3
+    ],
+    [
+     21.51,
+     4
+    ],
+    [
+     29.52,
+     6
+    ],
+    [
+     37.56,
+     6
+    ],
+    [
+     46.56,
+     9
+    ],
+    [
+     54.5,
+     11
+    ],
+    [
+     61.48,
+     11
+    ],
+    [
+     73.48,
+     12
+    ],
+    [
+     85.48,
+     13
+    ],
+    [
+     97.48,
+     13
+    ],
+    [
+     109.48,
+     13
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/114689831751202",
+   "image": "images/114689831751202.png"
+  },
+  {
+   "id": 95254806073689,
+   "name": "ʚ ꞉ japanese takoyaki octopus loppie hair style",
+   "creator": "loppie",
+   "creatorId": 423680936,
+   "creatorType": "group",
+   "category": "Hair",
+   "price": 65,
+   "released": "2026-11-13T15:40:28Z",
+   "outcome": "did_ok",
+   "checkpoints": {
+    "6": {
+     "favorites": 22,
+     "vs": 15.23
+    },
+    "12": {
+     "favorites": 22,
+     "vs": 11.98
+    },
+    "24": {
+     "favorites": 22,
+     "vs": 11.41
+    }
+   },
+   "curve": [
+    [
+     4.67,
+     22
+    ],
+    [
+     10.47,
+     22
+    ],
+    [
+     15.38,
+     22
+    ],
+    [
+     16.86,
+     22
+    ],
+    [
+     18.69,
+     22
+    ],
+    [
+     20.36,
+     22
+    ],
+    [
+     22.36,
+     22
+    ],
+    [
+     34.36,
+     22
+    ],
+    [
+     46.36,
+     22
+    ],
+    [
+     58.36,
+     22
+    ],
+    [
+     70.36,
+     22
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/95254806073689",
+   "image": "images/95254806073689.png"
+  },
+  {
+   "id": 99352019320501,
+   "name": "Layered Middle Part curled ends [Black]",
+   "creator": "QueensHairs",
+   "creatorId": 35283630,
+   "creatorType": "group",
+   "category": "Hair",
+   "price": 65,
+   "released": "2026-11-09T13:24:59Z",
+   "outcome": "did_ok",
+   "checkpoints": {
+    "6": {
+     "favorites": 2,
+     "vs": 1.99
+    },
+    "12": {
+     "favorites": 7,
+     "vs": 4.17
+    },
+    "24": {
+     "favorites": 7,
+     "vs": 3.97
+    }
+   },
+   "curve": [
+    [
+     2.7,
+     2
+    ],
+    [
+     3.7,
+     2
+    ],
+    [
+     5.62,
+     2
+    ],
+    [
+     7.65,
+     3
+    ],
+    [
+     9.8,
+     5
+    ],
+    [
+     11.62,
+     7
+    ],
+    [
+     13.65,
+     7
+    ],
+    [
+     15.62,
+     7
+    ],
+    [
+     17.71,
+     7
+    ],
+    [
+     19.62,
+     7
+    ],
+    [
+     21.62,
+     7
+    ],
+    [
+     23.74,
+     7
+    ],
+    [
+     27.62,
+     7
+    ],
+    [
+     35.62,
+     7
+    ],
+    [
+     43.62,
+     7
+    ],
+    [
+     51.62,
+     7
+    ],
+    [
+     59.62,
+     7
+    ],
+    [
+     67.62,
+     7
+    ],
+    [
+     75.62,
+     7
+    ],
+    [
+     83.62,
+     7
+    ],
+    [
+     91.62,
+     7
+    ],
+    [
+     99.62,
+     7
+    ],
+    [
+     107.62,
+     7
+    ],
+    [
+     115.62,
+     7
+    ],
+    [
+     119.71,
+     7
+    ],
+    [
+     131.62,
+     7
+    ],
+    [
+     143.71,
+     7
+    ],
+    [
+     155.62,
+     7
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/99352019320501",
+   "image": "images/99352019320501.png"
+  },
+  {
+   "id": 97261993332760,
+   "name": "Brown Vkei Emo Messy Hair 60.",
+   "creator": "SMIRCHED",
+   "creatorId": 17025439,
+   "creatorType": "group",
+   "category": "Hair",
+   "price": 70,
+   "released": "2026-11-13T18:50:25Z",
+   "outcome": "did_ok",
+   "checkpoints": {
+    "6": {
+     "favorites": 32,
+     "vs": 21.85
+    },
+    "12": {
+     "favorites": 32,
+     "vs": 17.19
+    },
+    "24": {
+     "favorites": 32,
+     "vs": 16.37
+    }
+   },
+   "curve": [
+    [
+     2.97,
+     30
+    ],
+    [
+     5.51,
+     32
+    ],
+    [
+     12.22,
+     32
+    ],
+    [
+     13.69,
+     32
+    ],
+    [
+     15.53,
+     32
+    ],
+    [
+     17.19,
+     32
+    ],
+    [
+     19.19,
+     32
+    ],
+    [
+     21.19,
+     32
+    ],
+    [
+     23.19,
+     32
+    ],
+    [
+     25.19,
+     32
+    ],
+    [
+     37.19,
+     32
+    ],
+    [
+     49.19,
+     32
+    ],
+    [
+     61.19,
+     32
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/97261993332760",
+   "image": "images/97261993332760.png"
+  },
+  {
+   "id": 125050904656737,
+   "name": "Cabeça LEGO",
+   "creator": "Skypieaa",
+   "creatorId": 907522610,
+   "creatorType": "group",
+   "category": "Hair",
+   "price": 90,
+   "released": "2026-11-12T04:36:18Z",
+   "outcome": "cold",
+   "checkpoints": {
+    "6": {
+     "favorites": 0,
+     "vs": 0.66
+    },
+    "12": {
+     "favorites": 0,
+     "vs": 0.52
+    },
+    "24": {
+     "favorites": 0,
+     "vs": 0.5
+    }
+   },
+   "curve": [
+    [
+     1.61,
+     0
+    ],
+    [
+     5.47,
+     0
+    ],
+    [
+     13.43,
+     0
+    ],
+    [
+     21.46,
+     0
+    ],
+    [
+     29.46,
+     0
+    ],
+    [
+     37.51,
+     0
+    ],
+    [
+     45.47,
+     0
+    ],
+    [
+     53.76,
+     0
+    ],
+    [
+     61.43,
+     0
+    ],
+    [
+     73.43,
+     0
+    ],
+    [
+     85.43,
+     0
+    ],
+    [
+     97.52,
+     0
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/125050904656737",
+   "image": "images/125050904656737.png"
+  },
+  {
+   "id": 101943689606581,
+   "name": "Long Layered Hair /w Kitty Ears (Gray)",
+   "creator": "Ved's UGC",
+   "creatorId": 35538136,
+   "creatorType": "group",
+   "category": "Hair",
+   "price": 65,
+   "released": "2026-11-13T15:27:16Z",
+   "outcome": "cold",
+   "checkpoints": {
+    "6": {
+     "favorites": 1,
+     "vs": 1.32
+    },
+    "12": {
+     "favorites": null,
+     "vs": null
+    },
+    "24": {
+     "favorites": 1,
+     "vs": 0.99
+    }
+   },
+   "curve": [
+    [
+     4.89,
+     0
+    ],
+    [
+     6.36,
+     1
+    ],
+    [
+     15.6,
+     1
+    ],
+    [
+     17.58,
+     1
+    ],
+    [
+     20.08,
+     1
+    ],
+    [
+     21.67,
+     1
+    ],
+    [
+     23.67,
+     1
+    ],
+    [
+     29.67,
+     1
+    ],
+    [
+     41.58,
+     1
+    ],
+    [
+     53.58,
+     1
+    ],
+    [
+     65.58,
+     1
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/101943689606581",
+   "image": "images/101943689606581.png"
+  },
+  {
+   "id": 106703895968659,
+   "name": "Black Hair Niche Style",
+   "creator": "9whyy",
+   "creatorId": 521588232,
+   "creatorType": "group",
+   "category": "Hair",
+   "price": 65,
+   "released": "2026-11-11T07:11:09Z",
+   "outcome": "cold",
+   "checkpoints": {
+    "6": {
+     "favorites": 1,
+     "vs": 1.32
+    },
+    "12": {
+     "favorites": 2,
+     "vs": 1.56
+    },
+    "24": {
+     "favorites": 2,
+     "vs": 1.49
+    }
+   },
+   "curve": [
+    [
+     1.88,
+     0
+    ],
+    [
+     6.88,
+     1
+    ],
+    [
+     14.88,
+     2
+    ],
+    [
+     22.98,
+     2
+    ],
+    [
+     30.85,
+     2
+    ],
+    [
+     38.88,
+     2
+    ],
+    [
+     46.85,
+     2
+    ],
+    [
+     54.88,
+     2
+    ],
+    [
+     63.35,
+     2
+    ],
+    [
+     71.87,
+     2
+    ],
+    [
+     78.85,
+     2
+    ],
+    [
+     90.85,
+     2
+    ],
+    [
+     102.85,
+     2
+    ],
+    [
+     114.85,
+     2
+    ],
+    [
+     126.85,
+     2
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/106703895968659",
+   "image": "images/106703895968659.png"
+  },
+  {
+   "id": 128212658797965,
+   "name": "Anime-Style Pretty Twintails for Teens, Beige",
+   "creator": "T&P Club | Twintails & Ponytails",
+   "creatorId": 724329397,
+   "creatorType": "group",
+   "category": "Hair",
+   "price": 65,
+   "released": "2026-11-15T14:35:31Z",
+   "outcome": "cold",
+   "checkpoints": {
+    "6": {
+     "favorites": 0,
+     "vs": 0.66
+    },
+    "12": {
+     "favorites": 1,
+     "vs": 1.04
+    },
+    "24": {
+     "favorites": 1,
+     "vs": 0.99
+    }
+   },
+   "curve": [
+    [
+     1.53,
+     0
+    ],
+    [
+     2.53,
+     0
+    ],
+    [
+     4.44,
+     0
+    ],
+    [
+     6.44,
+     0
+    ],
+    [
+     8.44,
+     0
+    ],
+    [
+     10.44,
+     1
+    ],
+    [
+     12.44,
+     1
+    ],
+    [
+     14.44,
+     1
+    ],
+    [
+     16.53,
+     1
+    ],
+    [
+     18.45,
+     1
+    ],
+    [
+     20.44,
+     1
+    ],
+    [
+     22.44,
+     1
+    ],
+    [
+     24.44,
+     1
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/128212658797965",
+   "image": "images/128212658797965.png"
+  },
+  {
+   "id": 84043338265591,
+   "name": "Red Winter Shark Hood",
+   "creator": "Redd Head Studio",
+   "creatorId": 676502529,
+   "creatorType": "group",
+   "category": "Hats",
+   "price": 95,
+   "released": "2026-11-11T16:46:58Z",
+   "outcome": "took_off",
+   "checkpoints": {
+    "6": {
+     "favorites": 44,
+     "vs": 32.74
+    },
+    "12": {
+     "favorites": null,
+     "vs": null
+    },
+    "24": {
+     "favorites": 90,
+     "vs": 53.19
+    }
+   },
+   "curve": [
+    [
+     3.46,
+     20
+    ],
+    [
+     7.28,
+     44
+    ],
+    [
+     15.28,
+     46
+    ],
+    [
+     23.25,
+     90
+    ],
+    [
+     31.28,
+     140
+    ],
+    [
+     39.28,
+     141
+    ],
+    [
+     47.3,
+     214
+    ],
+    [
+     55.33,
+     313
+    ],
+    [
+     63.75,
+     313
+    ],
+    [
+     71.25,
+     357
+    ],
+    [
+     83.25,
+     406
+    ],
+    [
+     95.34,
+     546
+    ],
+    [
+     107.34,
+     559
+    ],
+    [
+     119.25,
+     559
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/84043338265591",
+   "image": "images/84043338265591.png"
+  },
+  {
+   "id": 115459819880181,
+   "name": "UNDERCOVER HORN V1",
+   "creator": "KYEIZENN STUDIO",
+   "creatorId": 651448243,
+   "creatorType": "group",
+   "category": "Hats",
+   "price": 95,
+   "released": "2026-11-14T07:15:09Z",
+   "outcome": "took_off",
+   "checkpoints": {
+    "6": {
+     "favorites": 244,
+     "vs": 178.26
+    },
+    "12": {
+     "favorites": 271,
+     "vs": 174.07
+    },
+    "24": {
+     "favorites": 293,
+     "vs": 171.84
+    }
+   },
+   "curve": [
+    [
+     2.66,
+     113
+    ],
+    [
+     4.28,
+     216
+    ],
+    [
+     5.87,
+     244
+    ],
+    [
+     7.87,
+     253
+    ],
+    [
+     9.78,
+     260
+    ],
+    [
+     11.78,
+     271
+    ],
+    [
+     13.87,
+     271
+    ],
+    [
+     15.78,
+     271
+    ],
+    [
+     17.78,
+     276
+    ],
+    [
+     19.78,
+     279
+    ],
+    [
+     21.78,
+     289
+    ],
+    [
+     23.78,
+     293
+    ],
+    [
+     33.87,
+     320
+    ],
+    [
+     45.78,
+     346
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/115459819880181",
+   "image": "images/115459819880181.png"
+  },
+  {
+   "id": 107594056617854,
+   "name": "Coroa Real de Rei 👑 Royal King Crown Gold Red",
+   "creator": "STARORGANIZAÇÃO",
+   "creatorId": 641033653,
+   "creatorType": "group",
+   "category": "Hats",
+   "price": 595,
+   "released": "2026-11-10T22:45:19Z",
+   "outcome": "took_off",
+   "checkpoints": {
+    "6": {
+     "favorites": 7,
+     "vs": 5.82
+    },
+    "12": {
+     "favorites": 11,
+     "vs": 7.68
+    },
+    "24": {
+     "favorites": 11,
+     "vs": 7.01
+    }
+   },
+   "curve": [
+    [
+     4.28,
+     7
+    ],
+    [
+     9.31,
+     11
+    ],
+    [
+     17.36,
+     11
+    ],
+    [
+     25.31,
+     11
+    ],
+    [
+     33.31,
+     27
+    ],
+    [
+     41.28,
+     75
+    ],
+    [
+     49.31,
+     81
+    ],
+    [
+     57.31,
+     81
+    ],
+    [
+     65.33,
+     81
+    ],
+    [
+     73.31,
+     82
+    ],
+    [
+     81.78,
+     90
+    ],
+    [
+     89.28,
+     94
+    ],
+    [
+     101.28,
+     111
+    ],
+    [
+     113.37,
+     170
+    ],
+    [
+     125.37,
+     176
+    ],
+    [
+     137.28,
+     176
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/107594056617854",
+   "image": "images/107594056617854.png"
+  },
+  {
+   "id": 83126434781915,
+   "name": "Slappersonn",
+   "creator": "BooBooBuy",
+   "creatorId": 5973863,
+   "creatorType": "group",
+   "category": "Hats",
+   "price": 90,
+   "released": "2026-11-15T04:11:41Z",
+   "outcome": "did_ok",
+   "checkpoints": {
+    "6": {
+     "favorites": 1,
+     "vs": 1.46
+    },
+    "12": {
+     "favorites": 4,
+     "vs": 3.2
+    },
+    "24": {
+     "favorites": 5,
+     "vs": 3.51
+    }
+   },
+   "curve": [
+    [
+     3.34,
+     1
+    ],
+    [
+     4.84,
+     1
+    ],
+    [
+     6.84,
+     1
+    ],
+    [
+     8.93,
+     1
+    ],
+    [
+     10.84,
+     2
+    ],
+    [
+     12.93,
+     4
+    ],
+    [
+     14.84,
+     4
+    ],
+    [
+     16.84,
+     4
+    ],
+    [
+     18.84,
+     4
+    ],
+    [
+     20.84,
+     5
+    ],
+    [
+     22.84,
+     5
+    ],
+    [
+     28.84,
+     7
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/83126434781915",
+   "image": "images/83126434781915.png"
+  },
+  {
+   "id": 77897897591782,
+   "name": "[⏳] Golden Dominus + Antlers + Domino Crown",
+   "creator": "Dead Stock Supply",
+   "creatorId": 691178010,
+   "creatorType": "group",
+   "category": "Hats",
+   "price": 95,
+   "released": "2026-11-13T17:33:29Z",
+   "outcome": "did_ok",
+   "checkpoints": {
+    "6": {
+     "favorites": 13,
+     "vs": 10.19
+    },
+    "12": {
+     "favorites": 13,
+     "vs": 8.96
+    },
+    "24": {
+     "favorites": 14,
+     "vs": 8.77
+    }
+   },
+   "curve": [
+    [
+     1.7,
+     3
+    ],
+    [
+     7.64,
+     13
+    ],
+    [
+     13.5,
+     13
+    ],
+    [
+     15.48,
+     13
+    ],
+    [
+     17.98,
+     13
+    ],
+    [
+     19.56,
+     13
+    ],
+    [
+     21.56,
+     14
+    ],
+    [
+     23.48,
+     14
+    ],
+    [
+     27.57,
+     14
+    ],
+    [
+     39.48,
+     15
+    ],
+    [
+     51.48,
+     20
+    ],
+    [
+     63.48,
+     22
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/77897897591782",
+   "image": "images/77897897591782.png"
+  },
+  {
+   "id": 71836858533275,
+   "name": "White Beige Earmuffs Winter Fur",
+   "creator": "Mia's Home",
+   "creatorId": 35122762,
+   "creatorType": "group",
+   "category": "Hats",
+   "price": 95,
+   "released": "2026-11-09T12:35:42Z",
+   "outcome": "did_ok",
+   "checkpoints": {
+    "6": {
+     "favorites": 0,
+     "vs": 0.73
+    },
+    "12": {
+     "favorites": 0,
+     "vs": 0.64
+    },
+    "24": {
+     "favorites": 0,
+     "vs": 0.58
+    }
+   },
+   "curve": [
+    [
+     1.62,
+     0
+    ],
+    [
+     2.98,
+     0
+    ],
+    [
+     3.52,
+     0
+    ],
+    [
+     4.52,
+     0
+    ],
+    [
+     6.44,
+     0
+    ],
+    [
+     8.47,
+     0
+    ],
+    [
+     10.62,
+     0
+    ],
+    [
+     13.44,
+     0
+    ],
+    [
+     14.47,
+     0
+    ],
+    [
+     16.44,
+     0
+    ],
+    [
+     18.53,
+     0
+    ],
+    [
+     20.44,
+     0
+    ],
+    [
+     22.44,
+     0
+    ],
+    [
+     24.56,
+     0
+    ],
+    [
+     28.44,
+     0
+    ],
+    [
+     36.44,
+     1
+    ],
+    [
+     44.44,
+     1
+    ],
+    [
+     52.44,
+     2
+    ],
+    [
+     60.44,
+     2
+    ],
+    [
+     68.44,
+     2
+    ],
+    [
+     76.44,
+     2
+    ],
+    [
+     84.44,
+     2
+    ],
+    [
+     92.44,
+     2
+    ],
+    [
+     100.44,
+     2
+    ],
+    [
+     108.44,
+     8
+    ],
+    [
+     116.44,
+     9
+    ],
+    [
+     124.44,
+     10
+    ],
+    [
+     136.44,
+     11
+    ],
+    [
+     148.53,
+     12
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/71836858533275",
+   "image": "images/71836858533275.png"
+  },
+  {
+   "id": 136290112955956,
+   "name": "(GLOWING ADDON) Antlers Christmas Lights",
+   "creator": "UGC and THINGS",
+   "creatorId": 380551484,
+   "creatorType": "group",
+   "category": "Hats",
+   "price": 500,
+   "released": "2026-11-14T05:52:28Z",
+   "outcome": "did_ok",
+   "checkpoints": {
+    "6": {
+     "favorites": 0,
+     "vs": 0.73
+    },
+    "12": {
+     "favorites": 0,
+     "vs": 0.64
+    },
+    "24": {
+     "favorites": 6,
+     "vs": 4.09
+    }
+   },
+   "curve": [
+    [
+     1.18,
+     0
+    ],
+    [
+     3.16,
+     0
+    ],
+    [
+     5.66,
+     0
+    ],
+    [
+     7.25,
+     0
+    ],
+    [
+     9.25,
+     0
+    ],
+    [
+     11.16,
+     0
+    ],
+    [
+     13.16,
+     2
+    ],
+    [
+     15.25,
+     3
+    ],
+    [
+     17.16,
+     5
+    ],
+    [
+     19.16,
+     6
+    ],
+    [
+     21.16,
+     6
+    ],
+    [
+     23.16,
+     6
+    ],
+    [
+     29.16,
+     8
+    ],
+    [
+     41.16,
+     13
+    ],
+    [
+     53.16,
+     13
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/136290112955956",
+   "image": "images/136290112955956.png"
+  },
+  {
+   "id": 140494586471918,
+   "name": "♡ : cute tiny beret on my head . . pink",
+   "creator": "ouches",
+   "creatorId": 217287955,
+   "creatorType": "group",
+   "category": "Hats",
+   "price": 95,
+   "released": "2026-11-15T03:31:43Z",
+   "outcome": "cold",
+   "checkpoints": {
+    "6": {
+     "favorites": 0,
+     "vs": 0.73
+    },
+    "12": {
+     "favorites": 0,
+     "vs": 0.64
+    },
+    "24": {
+     "favorites": 0,
+     "vs": 0.58
+    }
+   },
+   "curve": [
+    [
+     2.51,
+     0
+    ],
+    [
+     4.51,
+     0
+    ],
+    [
+     6.6,
+     0
+    ],
+    [
+     8.51,
+     0
+    ],
+    [
+     10.51,
+     0
+    ],
+    [
+     12.6,
+     0
+    ],
+    [
+     14.51,
+     0
+    ],
+    [
+     16.51,
+     0
+    ],
+    [
+     18.51,
+     0
+    ],
+    [
+     20.51,
+     0
+    ],
+    [
+     22.51,
+     0
+    ],
+    [
+     30.59,
+     0
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/140494586471918",
+   "image": "images/140494586471918.png"
+  },
+  {
+   "id": 133181824525685,
+   "name": "LA Fitted Hat with Cross Chain - Brown",
+   "creator": "DaBLK",
+   "creatorId": 223894825,
+   "creatorType": "group",
+   "category": "Hats",
+   "price": 95,
+   "released": "2026-11-09T18:26:59Z",
+   "outcome": "cold",
+   "checkpoints": {
+    "6": {
+     "favorites": 0,
+     "vs": 0.73
+    },
+    "12": {
+     "favorites": 0,
+     "vs": 0.64
+    },
+    "24": {
+     "favorites": 0,
+     "vs": 0.58
+    }
+   },
+   "curve": [
+    [
+     4.09,
+     0
+    ],
+    [
+     4.8,
+     0
+    ],
+    [
+     6.58,
+     0
+    ],
+    [
+     8.61,
+     0
+    ],
+    [
+     10.58,
+     0
+    ],
+    [
+     12.67,
+     0
+    ],
+    [
+     14.59,
+     0
+    ],
+    [
+     16.58,
+     0
+    ],
+    [
+     18.7,
+     0
+    ],
+    [
+     24.58,
+     0
+    ],
+    [
+     32.58,
+     0
+    ],
+    [
+     40.58,
+     0
+    ],
+    [
+     48.58,
+     0
+    ],
+    [
+     56.58,
+     0
+    ],
+    [
+     64.59,
+     0
+    ],
+    [
+     72.59,
+     0
+    ],
+    [
+     80.58,
+     0
+    ],
+    [
+     88.58,
+     0
+    ],
+    [
+     96.58,
+     0
+    ],
+    [
+     104.92,
+     0
+    ],
+    [
+     116.67,
+     0
+    ],
+    [
+     128.58,
+     0
+    ],
+    [
+     140.58,
+     0
+    ],
+    [
+     152.58,
+     0
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/133181824525685",
+   "image": "images/133181824525685.png"
+  },
+  {
+   "id": 78483172596900,
+   "name": "Pink Brown Plaid Tilted Cap",
+   "creator": "SCREAM QUEENS®",
+   "creatorId": 2553398,
+   "creatorType": "group",
+   "category": "Hats",
+   "price": 95,
+   "released": "2026-11-10T06:19:08Z",
+   "outcome": "cold",
+   "checkpoints": {
+    "6": {
+     "favorites": 1,
+     "vs": 1.46
+    },
+    "12": {
+     "favorites": 1,
+     "vs": 1.28
+    },
+    "24": {
+     "favorites": 1,
+     "vs": 1.17
+    }
+   },
+   "curve": [
+    [
+     2.72,
+     1
+    ],
+    [
+     3.88,
+     1
+    ],
+    [
+     5.71,
+     1
+    ],
+    [
+     9.72,
+     1
+    ],
+    [
+     17.71,
+     1
+    ],
+    [
+     25.71,
+     1
+    ],
+    [
+     33.72,
+     1
+    ],
+    [
+     41.71,
+     2
+    ],
+    [
+     49.71,
+     2
+    ],
+    [
+     57.71,
+     2
+    ],
+    [
+     65.71,
+     2
+    ],
+    [
+     73.71,
+     2
+    ],
+    [
+     81.72,
+     2
+    ],
+    [
+     89.72,
+     2
+    ],
+    [
+     98.22,
+     2
+    ],
+    [
+     109.71,
+     2
+    ],
+    [
+     121.71,
+     2
+    ],
+    [
+     133.72,
+     2
+    ],
+    [
+     145.71,
+     2
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/78483172596900",
+   "image": "images/78483172596900.png"
+  },
+  {
+   "id": 116569371711221,
+   "name": "light pink heart Chain & Bows Horn Add-On",
+   "creator": "._.__>",
+   "creatorId": 184054571,
+   "creatorType": "group",
+   "category": "Hats",
+   "price": 95,
+   "released": "2026-11-14T18:55:51Z",
+   "outcome": "cold",
+   "checkpoints": {
+    "6": {
+     "favorites": 1,
+     "vs": 1.46
+    },
+    "12": {
+     "favorites": 1,
+     "vs": 1.28
+    },
+    "24": {
+     "favorites": 1,
+     "vs": 1.17
+    }
+   },
+   "curve": [
+    [
+     4.6,
+     1
+    ],
+    [
+     6.1,
+     1
+    ],
+    [
+     7.1,
+     1
+    ],
+    [
+     9.1,
+     1
+    ],
+    [
+     11.1,
+     1
+    ],
+    [
+     13.1,
+     1
+    ],
+    [
+     15.19,
+     1
+    ],
+    [
+     17.1,
+     1
+    ],
+    [
+     19.1,
+     1
+    ],
+    [
+     21.2,
+     1
+    ],
+    [
+     23.1,
+     1
+    ],
+    [
+     35.19,
+     1
+    ]
+   ],
+   "url": "https://www.roblox.com/catalog/116569371711221",
+   "image": "images/116569371711221.png"
+  }
+ ],
+ "themes": [
+  {
+   "name": "Winter & Christmas",
+   "itemIds": [
+    88894631111032,
+    129241811550718,
+    129576408113883,
+    84043338265591,
+    71836858533275,
+    136290112955956
+   ]
+  },
+  {
+   "name": "Black emo hair",
+   "itemIds": [
+    78034444539703,
+    97261993332760,
+    106703895968659,
+    99352019320501,
+    77756298070904
+   ]
+  },
+  {
+   "name": "Anime & vocaloid",
+   "itemIds": [
+    72071841589326,
+    105206465827870,
+    102639280759474,
+    131692946126195,
+    128212658797965,
+    95254806073689
+   ]
+  },
+  {
+   "name": "Crowns & horns",
+   "itemIds": [
+    107594056617854,
+    77897897591782,
+    115459819880181,
+    116569371711221
+   ]
+  },
+  {
+   "name": "Night skies",
+   "itemIds": [
+    90532557495253,
+    139694004244849
+   ]
+  },
+  {
+   "name": "Pigtails & ponytails",
+   "itemIds": [
+    114689831751202,
+    98816842293313,
+    101943689606581
+   ]
+  },
+  {
+   "name": "Football & music",
+   "itemIds": [
+    120556941180803,
+    74489075911202,
+    120559583521483
+   ]
+  },
+  {
+   "name": "Caps & berets",
+   "itemIds": [
+    133181824525685,
+    78483172596900,
+    140494586471918,
+    83126434781915,
+    125050904656737
+   ]
+  }
+ ],
+ "alerts": [
+  {
+   "type": "milestone",
+   "itemId": 131692946126195,
+   "at": "2026-11-16T16:02:09Z",
+   "text": "totono niche rooftop cute japan school background passed 10 favorites",
+   "id": "a1",
+   "read": false
+  },
+  {
+   "type": "milestone",
+   "itemId": 120559583521483,
+   "at": "2026-11-16T15:01:59Z",
+   "text": "Chief Keef Love Sosa Song Background passed 10 favorites",
+   "id": "a2",
+   "read": false
+  },
+  {
+   "type": "drop",
+   "itemId": 97261993332760,
+   "at": "2026-11-16T00:21:01Z",
+   "text": "Brown Vkei Emo Messy Hair 60. has had no new favorites for 2 days (still at 32)",
+   "id": "a3",
+   "read": false
+  },
+  {
+   "type": "milestone",
+   "itemId": 105206465827870,
+   "at": "2026-11-16T00:02:12Z",
+   "text": "Jujutsu Toji Background passed 10 favorites",
+   "id": "a4",
+   "read": false
+  },
+  {
+   "type": "milestone",
+   "itemId": 136290112955956,
+   "at": "2026-11-15T23:02:04Z",
+   "text": "(GLOWING ADDON) Antlers Christmas Lights passed 10 favorites",
+   "id": "a5",
+   "read": false
+  },
+  {
+   "type": "milestone",
+   "itemId": 88894631111032,
+   "at": "2026-11-15T19:02:12Z",
+   "text": "Christmas Warrior Cat Snow Winter Night Background passed 100 favorites",
+   "id": "a6",
+   "read": false
+  },
+  {
+   "type": "milestone",
+   "itemId": 84043338265591,
+   "at": "2026-11-15T16:07:22Z",
+   "text": "Red Winter Shark Hood passed 500 favorites",
+   "id": "a7",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 128212658797965,
+   "at": "2026-11-15T14:35:31Z",
+   "text": "T&P Club | Twintails & Ponytails put Anime-Style Pretty Twintails for Teens, Beige on sale (Hair, 65 R$)",
+   "id": "a8",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 139694004244849,
+   "at": "2026-11-15T11:45:48Z",
+   "text": "anomy put Dark Ethereal Lake on sale (Backgrounds, 200 R$)",
+   "id": "a9",
+   "read": true
+  },
+  {
+   "type": "spike",
+   "itemId": 88894631111032,
+   "at": "2026-11-15T09:18:24Z",
+   "text": "Christmas Warrior Cat Snow Winter Night Background reached 95 favorites in its first 24 hours, 33.66× a typical new background",
+   "id": "a10",
+   "read": true
+  },
+  {
+   "type": "milestone",
+   "itemId": 78034444539703,
+   "at": "2026-11-15T09:01:56Z",
+   "text": "Black Messy Emo Hair passed 250 favorites",
+   "id": "a11",
+   "read": true
+  },
+  {
+   "type": "spike",
+   "itemId": 115459819880181,
+   "at": "2026-11-15T07:15:09Z",
+   "text": "UNDERCOVER HORN V1 reached 293 favorites in its first 24 hours, 171.84× a typical new hat",
+   "id": "a12",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 83126434781915,
+   "at": "2026-11-15T04:11:41Z",
+   "text": "BooBooBuy put Slappersonn on sale (Hats, 90 R$)",
+   "id": "a13",
+   "read": true
+  },
+  {
+   "type": "milestone",
+   "itemId": 107594056617854,
+   "at": "2026-11-15T04:02:07Z",
+   "text": "Coroa Real de Rei 👑 Royal King Crown Gold Red passed 100 favorites",
+   "id": "a14",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 140494586471918,
+   "at": "2026-11-15T03:31:43Z",
+   "text": "ouches put ♡ : cute tiny beret on my head . . pink on sale (Hats, 95 R$)",
+   "id": "a15",
+   "read": true
+  },
+  {
+   "type": "milestone",
+   "itemId": 90532557495253,
+   "at": "2026-11-15T02:02:00Z",
+   "text": "Neon City Sunset passed 1,000 favorites",
+   "id": "a16",
+   "read": true
+  },
+  {
+   "type": "spike",
+   "itemId": 120556941180803,
+   "at": "2026-11-15T00:24:02Z",
+   "text": "Lamine Yamal FC Barcelona reached 100 favorites in its first 24 hours, 35.41× a typical new background",
+   "id": "a17",
+   "read": true
+  },
+  {
+   "type": "milestone",
+   "itemId": 120556941180803,
+   "at": "2026-11-15T00:01:50Z",
+   "text": "Lamine Yamal FC Barcelona passed 100 favorites",
+   "id": "a18",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 116569371711221,
+   "at": "2026-11-14T18:55:51Z",
+   "text": "._.__> put light pink heart Chain & Bows Horn Add-On on sale (Hats, 95 R$)",
+   "id": "a19",
+   "read": true
+  },
+  {
+   "type": "spike",
+   "itemId": 97261993332760,
+   "at": "2026-11-14T18:50:25Z",
+   "text": "Brown Vkei Emo Messy Hair 60. reached 32 favorites in its first 24 hours, 16.37× a typical new hair item",
+   "id": "a20",
+   "read": true
+  },
+  {
+   "type": "spike",
+   "itemId": 77897897591782,
+   "at": "2026-11-14T17:33:29Z",
+   "text": "[⏳] Golden Dominus + Antlers + Domino Crown reached 14 favorites in its first 24 hours, 8.77× a typical new hat",
+   "id": "a21",
+   "read": true
+  },
+  {
+   "type": "milestone",
+   "itemId": 71836858533275,
+   "at": "2026-11-14T17:02:06Z",
+   "text": "White Beige Earmuffs Winter Fur passed 10 favorites",
+   "id": "a22",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 74489075911202,
+   "at": "2026-11-14T16:54:27Z",
+   "text": "$TRIKR FOOTBALL put NEYMAR... on sale (Backgrounds, 200 R$)",
+   "id": "a23",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 98816842293313,
+   "at": "2026-11-14T16:37:38Z",
+   "text": "AW SALON put Short Baddie Layered Pony (Black v2) on sale (Hair, 65 R$)",
+   "id": "a24",
+   "read": true
+  },
+  {
+   "type": "spike",
+   "itemId": 95254806073689,
+   "at": "2026-11-14T15:40:28Z",
+   "text": "ʚ ꞉ japanese takoyaki octopus loppie hair style reached 22 favorites in its first 24 hours, 11.41× a typical new hair item",
+   "id": "a25",
+   "read": true
+  },
+  {
+   "type": "milestone",
+   "itemId": 115459819880181,
+   "at": "2026-11-14T15:07:21Z",
+   "text": "UNDERCOVER HORN V1 passed 250 favorites",
+   "id": "a26",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 88894631111032,
+   "at": "2026-11-14T09:18:24Z",
+   "text": "Tim Prime put Christmas Warrior Cat Snow Winter Night Background on sale (Backgrounds, 200 R$)",
+   "id": "a27",
+   "read": true
+  },
+  {
+   "type": "spike",
+   "itemId": 90532557495253,
+   "at": "2026-11-14T07:48:48Z",
+   "text": "Neon City Sunset reached 711 favorites in its first 24 hours, 249.64× a typical new background",
+   "id": "a28",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 115459819880181,
+   "at": "2026-11-14T07:15:09Z",
+   "text": "KYEIZENN STUDIO put UNDERCOVER HORN V1 on sale (Hats, 95 R$)",
+   "id": "a29",
+   "read": true
+  },
+  {
+   "type": "milestone",
+   "itemId": 72071841589326,
+   "at": "2026-11-14T07:03:30Z",
+   "text": "Kirara Hoshi Black Hair ( Jujutsu Kaisen ) passed 50 favorites",
+   "id": "a30",
+   "read": true
+  },
+  {
+   "type": "milestone",
+   "itemId": 114689831751202,
+   "at": "2026-11-14T07:03:18Z",
+   "text": "Dolly Black Long Messy Pigtails passed 10 favorites",
+   "id": "a31",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 136290112955956,
+   "at": "2026-11-14T05:52:28Z",
+   "text": "UGC and THINGS put (GLOWING ADDON) Antlers Christmas Lights on sale (Hats, 500 R$)",
+   "id": "a32",
+   "read": true
+  },
+  {
+   "type": "spike",
+   "itemId": 129241811550718,
+   "at": "2026-11-14T02:48:56Z",
+   "text": "Snowy Winter Forest Night reached 27 favorites in its first 24 hours, 9.82× a typical new background",
+   "id": "a33",
+   "read": true
+  },
+  {
+   "type": "milestone",
+   "itemId": 77897897591782,
+   "at": "2026-11-14T01:11:53Z",
+   "text": "[⏳] Golden Dominus + Antlers + Domino Crown passed 10 favorites",
+   "id": "a34",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 120556941180803,
+   "at": "2026-11-14T00:24:02Z",
+   "text": "#borax put Lamine Yamal FC Barcelona on sale (Backgrounds, 200 R$)",
+   "id": "a35",
+   "read": true
+  },
+  {
+   "type": "milestone",
+   "itemId": 97261993332760,
+   "at": "2026-11-13T21:48:37Z",
+   "text": "Brown Vkei Emo Messy Hair 60. passed 10 favorites",
+   "id": "a36",
+   "read": true
+  },
+  {
+   "type": "milestone",
+   "itemId": 95254806073689,
+   "at": "2026-11-13T20:20:40Z",
+   "text": "ʚ ꞉ japanese takoyaki octopus loppie hair style passed 10 favorites",
+   "id": "a37",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 102639280759474,
+   "at": "2026-11-13T19:04:01Z",
+   "text": "Tenor's Backgrounds put Miku Halloween Devil Blue Stripes Vocaloid on sale (Backgrounds, 200 R$)",
+   "id": "a38",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 97261993332760,
+   "at": "2026-11-13T18:50:25Z",
+   "text": "SMIRCHED put Brown Vkei Emo Messy Hair 60. on sale (Hair, 70 R$)",
+   "id": "a39",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 77897897591782,
+   "at": "2026-11-13T17:33:29Z",
+   "text": "Dead Stock Supply put [⏳] Golden Dominus + Antlers + Domino Crown on sale (Hats, 95 R$)",
+   "id": "a40",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 95254806073689,
+   "at": "2026-11-13T15:40:28Z",
+   "text": "loppie put ʚ ꞉ japanese takoyaki octopus loppie hair style on sale (Hair, 65 R$)",
+   "id": "a41",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 101943689606581,
+   "at": "2026-11-13T15:27:16Z",
+   "text": "Ved's UGC put Long Layered Hair /w Kitty Ears (Gray) on sale (Hair, 65 R$)",
+   "id": "a42",
+   "read": true
+  },
+  {
+   "type": "milestone",
+   "itemId": 129241811550718,
+   "at": "2026-11-13T09:04:32Z",
+   "text": "Snowy Winter Forest Night passed 10 favorites",
+   "id": "a43",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 90532557495253,
+   "at": "2026-11-13T07:48:48Z",
+   "text": "super kewl group wow put Neon City Sunset on sale (Backgrounds, 200 R$)",
+   "id": "a44",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 131692946126195,
+   "at": "2026-11-13T06:54:21Z",
+   "text": "tell your world put totono niche rooftop cute japan school background on sale (Backgrounds, 200 R$)",
+   "id": "a45",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 129241811550718,
+   "at": "2026-11-13T02:48:56Z",
+   "text": "The Dining. put Snowy Winter Forest Night on sale (Backgrounds, 200 R$)",
+   "id": "a46",
+   "read": true
+  },
+  {
+   "type": "spike",
+   "itemId": 72071841589326,
+   "at": "2026-11-12T23:20:54Z",
+   "text": "Kirara Hoshi Black Hair ( Jujutsu Kaisen ) reached 19 favorites in its first 24 hours, 9.92× a typical new hair item",
+   "id": "a47",
+   "read": true
+  },
+  {
+   "type": "spike",
+   "itemId": 84043338265591,
+   "at": "2026-11-12T16:46:58Z",
+   "text": "Red Winter Shark Hood reached 90 favorites in its first 24 hours, 53.19× a typical new hat",
+   "id": "a48",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 125050904656737,
+   "at": "2026-11-12T04:36:18Z",
+   "text": "Skypieaa put Cabeça LEGO on sale (Hair, 90 R$)",
+   "id": "a49",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 114689831751202,
+   "at": "2026-11-12T00:33:18Z",
+   "text": ".amu put Dolly Black Long Messy Pigtails on sale (Hair, 65 R$)",
+   "id": "a50",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 72071841589326,
+   "at": "2026-11-11T23:20:54Z",
+   "text": "꩜ .ᐟGʀᴀᴘᴇ sᴛᴏʀᴇ put Kirara Hoshi Black Hair ( Jujutsu Kaisen ) on sale (Hair, 65 R$)",
+   "id": "a51",
+   "read": true
+  },
+  {
+   "type": "spike",
+   "itemId": 78034444539703,
+   "at": "2026-11-11T23:01:56Z",
+   "text": "Black Messy Emo Hair reached 79 favorites in its first 24 hours, 39.69× a typical new hair item",
+   "id": "a52",
+   "read": true
+  },
+  {
+   "type": "spike",
+   "itemId": 107594056617854,
+   "at": "2026-11-11T22:45:19Z",
+   "text": "Coroa Real de Rei 👑 Royal King Crown Gold Red reached 11 favorites in its first 24 hours, 7.01× a typical new hat",
+   "id": "a53",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 84043338265591,
+   "at": "2026-11-11T16:46:58Z",
+   "text": "Redd Head Studio put Red Winter Shark Hood on sale (Hats, 95 R$)",
+   "id": "a54",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 120559583521483,
+   "at": "2026-11-11T08:49:23Z",
+   "text": "SIN'S UGC put Chief Keef Love Sosa Song Background on sale (Backgrounds, 200 R$)",
+   "id": "a55",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 106703895968659,
+   "at": "2026-11-11T07:11:09Z",
+   "text": "9whyy put Black Hair Niche Style on sale (Hair, 65 R$)",
+   "id": "a56",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 77756298070904,
+   "at": "2026-11-11T02:20:04Z",
+   "text": "19:58 put vkei niche archive emo outfit background on sale (Backgrounds, 200 R$)",
+   "id": "a57",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 129576408113883,
+   "at": "2026-11-11T00:29:25Z",
+   "text": "Anomaly UGC put Christmas on sale (Backgrounds, 200 R$)",
+   "id": "a58",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 78034444539703,
+   "at": "2026-11-10T23:01:56Z",
+   "text": "#Letkiu put Black Messy Emo Hair on sale (Hair, 65 R$)",
+   "id": "a59",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 107594056617854,
+   "at": "2026-11-10T22:45:19Z",
+   "text": "STARORGANIZAÇÃO put Coroa Real de Rei 👑 Royal King Crown Gold Red on sale (Hats, 595 R$)",
+   "id": "a60",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 105206465827870,
+   "at": "2026-11-10T17:40:36Z",
+   "text": "Anime Fashion. put Jujutsu Toji Background on sale (Backgrounds, 200 R$)",
+   "id": "a61",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 78483172596900,
+   "at": "2026-11-10T06:19:08Z",
+   "text": "SCREAM QUEENS® put Pink Brown Plaid Tilted Cap on sale (Hats, 95 R$)",
+   "id": "a62",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 133181824525685,
+   "at": "2026-11-09T18:26:59Z",
+   "text": "DaBLK put LA Fitted Hat with Cross Chain - Brown on sale (Hats, 95 R$)",
+   "id": "a63",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 99352019320501,
+   "at": "2026-11-09T13:24:59Z",
+   "text": "QueensHairs put Layered Middle Part curled ends [Black] on sale (Hair, 65 R$)",
+   "id": "a64",
+   "read": true
+  },
+  {
+   "type": "new",
+   "itemId": 71836858533275,
+   "at": "2026-11-09T12:35:42Z",
+   "text": "Mia's Home put White Beige Earmuffs Winter Fur on sale (Hats, 95 R$)",
+   "id": "a65",
+   "read": true
+  }
+ ]
+};

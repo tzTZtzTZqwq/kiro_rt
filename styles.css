@@ -1059,3 +1059,38 @@ button.btn-outlined:hover { background-color: rgba(var(--primary-ch) / 0.06); }
 @media (prefers-reduced-motion: reduce) {
   .btn:active, .theme-card:hover, .theme-card:hover .theme-thumb, .nav-item:hover .nav-icon svg, .item-card:hover .ic-thumb .ic-initials { transform: none; }
 }
+
+/* =====================================================================
+   Real item images
+   ===================================================================== */
+.item-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ic-thumb { background: #f2f3f5; }
+.dark .ic-thumb { background: #2a2e38; }
+.ic-thumb::after { display: none; }
+.item-card:hover .item-img { transform: scale(1.04); }
+.item-img { transition: transform 240ms var(--ease-out, ease); }
+.has-img { overflow: hidden; background: #f2f3f5; padding: 0; }
+.dark .has-img { background: #2a2e38; }
+.gicon.has-img .item-img, .vs-preview-img.has-img .item-img { border-radius: inherit; }
+.drawer-hero.has-img { aspect-ratio: 16 / 10; display: block; }
+.drawer-hero.has-img::after { display: none; }
+.drawer-hero.has-img .item-img { object-fit: contain; }
+.theme-thumb.has-img::after { display: none; }
+.vs-sample { padding: 0; overflow: hidden; background: #f2f3f5; }
+.vs-sample .item-img { pointer-events: none; }
+.vs-preview-img.has-img { display: block; }
+.tag.outcome { color: #fff; }
+.tag.outcome.took_off { background: var(--green); }
+.tag.outcome.did_ok { background: var(--primary); }
+.tag.outcome.cold { background: #667085; }
+.dark .tag.outcome.did_ok { color: rgba(0, 0, 0, 0.87); }
+.theme-growth { flex-wrap: wrap; }
+.theme-total { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.small-delta { font-size: 0.8rem; margin-left: auto; }
+.about p, .about-list { font-size: 0.95rem; line-height: 1.6; }
+.about .card-title { margin-top: 18px; }
+.about .card-title:first-child { margin-top: 0; }
+.about-list { padding-left: 20px; margin: 8px 0 0; }
+.about-list li + li { margin-top: 6px; }
+.about code { padding: 1px 6px; border-radius: 4px; background: var(--head-bg); font-size: 0.85em; }
+.about-table { margin: 12px 0 4px; border: 1px solid var(--divider); border-radius: 8px; }
