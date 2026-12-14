@@ -6,13 +6,17 @@ import { bindControls } from "../ui/controls.js";
 
 // Filters, kept while you move between pages.
 const CF = { category: "all", scope: "all", window: 24, gCategory: "all", gScope: "all" };
+/** @param {string} active */
 const catalogTabs = (active) => tabs([["#/catalog/launches", "New Launches", "launches"], ["#/catalog/gainers", "24h Gainers", "gainers"]], active);
 const head = () => pageHead("Catalog", "Browse new UGC items and the biggest favorite gainers. Click an item to see its favorites curve and category benchmark.");
+/** @type {[string, string][]} */
 const scopeOptions = [["all", "All creators"], ["mine", "My creators"], ["following", "Following"]];
 
+/** @param {string | null} tab */
 export const render = (tab) => {
   if (tab !== "gainers") tab = "launches";
   const owned = S.ownedCreators.get(), followed = S.followedCreators.get();
+  /** @param {import("../types").Item} it @param {string} scope */
   const scopeOk = (it, scope) => {
     const c = creatorOf(it); if (scope === "all") return true; if (!c) return false;
     return (scope === "mine" ? owned : followed).includes(creatorKey(c));
@@ -20,7 +24,7 @@ export const render = (tab) => {
   if (tab === "launches") {
     const w = CF.window;
     const rows = items.filter((it) => (CF.category === "all" || it.category === CF.category) && scopeOk(it, CF.scope))
-      .sort((a, b) => (b.windows[w] ? b.windows[w].index : -1) - (a.windows[w] ? a.windows[w].index : -1) || b.index - a.index);
+      .sort((a, b) => (b.windows[w]?.index ?? -1) - (a.windows[w]?.index ?? -1) || b.index - a.index);
     const emptyMsg = CF.scope === "mine" && !owned.length
       ? `You haven't verified any creators yet. <a class="link" href="#/creators/verify">Verify a user or group</a> to see your launches here.`
       : CF.scope === "following" && !followed.length

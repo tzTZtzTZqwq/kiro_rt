@@ -5,6 +5,7 @@ import { app } from "../core/app.js";
 import { isDrawerOpen } from "../drawer/drawer.js";
 
 const sidebar = $("#sidebar"), backdrop = $("#backdrop");
+/** @param {boolean} open */
 export const setNavDrawer = (open) => { sidebar.classList.toggle("open", open); backdrop.classList.toggle("open", open); };
 
 export const initChrome = () => {

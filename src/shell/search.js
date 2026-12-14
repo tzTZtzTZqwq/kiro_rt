@@ -6,8 +6,10 @@ import { itemIcon } from "../ui/components.js";
 import { openItem } from "../drawer/drawer.js";
 
 export const initSearch = () => {
-  const search = $("#search"), popup = $("#searchPopup"), box = search.parentElement;
-  let hits = [], active = -1;
+  const search = /** @type {HTMLInputElement} */ ($("#search")), popup = $("#searchPopup"), box = /** @type {HTMLElement} */ (search.parentElement);
+  /** @type {import("../types").Item[]} */
+  let hits = [];
+  let active = -1;
   const renderSearch = () => {
     const q = search.value.trim().toLowerCase();
     box.classList.toggle("has-value", !!search.value);
@@ -21,6 +23,7 @@ export const initSearch = () => {
       : `<div class="search-empty">No matching items</div>`;
     popup.classList.add("open");
   };
+  /** @param {number} i */
   const setActive = (i) => {
     const opts = $$(".search-option", popup);
     if (!opts.length) return;
@@ -38,5 +41,5 @@ export const initSearch = () => {
   });
   popup.addEventListener("click", () => popup.classList.remove("open"));
   $("#searchClear").addEventListener("click", () => { search.value = ""; renderSearch(); search.focus(); });
-  document.addEventListener("click", (e) => { if (!e.target.closest(".search")) popup.classList.remove("open"); });
+  document.addEventListener("click", (e) => { if (!(e.target instanceof Element && e.target.closest(".search"))) popup.classList.remove("open"); });
 };

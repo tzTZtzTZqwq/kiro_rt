@@ -11,6 +11,7 @@ initSearch();
 initChrome();
 
 // Charts are drawn at a fixed pixel width; redraw them when the window size changes.
+/** @type {number | undefined} */
 let resizeTimer;
 addEventListener("resize", () => {
   clearTimeout(resizeTimer);

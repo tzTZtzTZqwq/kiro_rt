@@ -17,6 +17,7 @@ export const render = () => {
   const with24 = items.filter((i) => i.windows[24]);
   const beat = with24.filter((i) => i.index > 1).length;
   const gained24 = items.reduce((t, i) => t + i.gain24, 0);
+  /** @type {[label: string, value: string, delta: number | null, deltaText: string | null, hint: string][]} */
   const kpis = [
     ["Launches tracked", int(items.length), null, null, `${Object.entries(D.categories).map(([k, v]) => `${v.count} ${k.toLowerCase()}`).join(" · ")}`],
     ["Favorites so far", int(totalFav), null, null, `+${int(gained24)} in the last 24 hours`],
@@ -30,9 +31,9 @@ export const render = () => {
   const dayEnds = [1, 2, 3, 4, 5, 6, 7].filter((d) => d * 24 <= focus.hours).map((d) => favAt(focus, d * 24));
   const gains = dayEnds.map((v, i) => v - (dayEnds[i - 1] || 0));
   const last = gains[gains.length - 1], prev = gains[gains.length - 2];
-  if (focus.index >= 5) steps.push(`<b>Far ahead of its category.</b> At 24 hours it had ${int(focus.fav24)} favorites, ${times(focus.index)} a typical new ${catName(focus.category)} (${focus.typical}). Follow it and check favorites daily.`);
+  if (focus.index >= 5) steps.push(`<b>Far ahead of its category.</b> At 24 hours it had ${int(focus.fav24 ?? 0)} favorites, ${times(focus.index)} a typical new ${catName(focus.category)} (${focus.typical}). Follow it and check favorites daily.`);
   const w6 = focus.windows[6];
-  if (w6 && w6.favorites >= 0.5 * focus.fav24) steps.push(`<b>Most of its first day came in the first 6 hours.</b> ${int(w6.favorites)} of its ${int(focus.fav24)} first-day favorites arrived by hour 6, so a strong launch moment did the work.`);
+  if (w6 && w6.favorites >= 0.5 * (focus.fav24 ?? 0)) steps.push(`<b>Most of its first day came in the first 6 hours.</b> ${int(w6.favorites)} of its ${int(focus.fav24 ?? 0)} first-day favorites arrived by hour 6, so a strong launch moment did the work.`);
   if (last != null && prev != null) {
     const topic = theme ? `the "${theme.name}" theme` : "this theme";
     steps.push(last >= prev
@@ -77,7 +78,7 @@ export const render = () => {
           <div class="focus-stats">
             <div><span class="stat-label">Favorites</span><span class="stat-value">${int(focus.favorites)}</span></div>
             <div><span class="stat-label">Start index</span><span class="stat-value accent">${times(focus.index)}</span></div>
-            <div><span class="stat-label">At 24 hours</span><span class="stat-value">${int(focus.fav24)}</span></div>
+            <div><span class="stat-label">At 24 hours</span><span class="stat-value">${int(focus.fav24 ?? 0)}</span></div>
             <div><span class="stat-label">Price</span><span class="stat-value">${focus.price} R$</span><span class="stat-note muted">Demo median ${cat.medianPrice} R$</span></div>
           </div>
           <div class="subhead"><span>Favorites since going on sale</span><span class="legend"><i class="lg-line"></i>This item <i class="lg-dash"></i>Typical</span></div>
@@ -101,6 +102,7 @@ export const render = () => {
       </div>`;
 };
 
+/** @param {import("../types").Alert} a */
 const alertRowCompact = (a) => `
     <li class="alert-item${isRead(a) ? "" : " unread"}">
       <span class="alert-icon ${a.type}">${stroke(ICON[a.type])}</span>
@@ -110,6 +112,7 @@ const alertRowCompact = (a) => `
       </div>
     </li>`;
 
+/** @param {import("../types").Theme} t @param {number} i */
 const pulseRow = (t, i) => {
   const max = Math.max(...t.daily);
   return `<li class="pulse-item">
@@ -143,6 +146,7 @@ export const after = () => {
   });
   $$("[data-pulse]").forEach((el) => {
     const t = themes.find((x) => x.slug === el.dataset.pulse);
+    if (!t) return;
     bindTip(el, `<b>${esc(t.name)}</b>${t.daily.map((v, k) => `${["2 days ago", "Yesterday", "Today"][k]} +${int(v)}`).join("<br>")}`);
   });
 };

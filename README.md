@@ -14,6 +14,19 @@ python3 -m http.server 8000
 # open http://localhost:8000/
 ```
 
+## Type checking
+
+The sources stay plain JavaScript; types live in JSDoc comments and `src/types.d.ts`.
+TypeScript only checks them and never produces output, so there is still no build step.
+
+```sh
+npx -p typescript tsc -p .   # or just `tsc` if TypeScript is installed
+```
+
+`tsconfig.json` turns on `checkJs` and `strict`. The generated `src/data/demo-data.js` is typed as
+`DemoData`, so a data file that doesn't match the expected shape fails the check.
+The same check runs on every push and pull request (`.github/workflows/typecheck.yml`).
+
 ## Layout
 
 ```
@@ -21,6 +34,7 @@ index.html              App shell (top bar, sidebar, drawer, tooltip, toast)
 styles/main.css         Imports the 13 style files in cascade order (later files override earlier ones)
 assets/images/          Item thumbnails from the demo pack
 src/
+  types.d.ts            Shared types for the JSDoc annotations (data pack, items, themes, routes); checked by tsc only
   main.js               Entry: wires the shell, drawer and router
   router.js             Hash router (#/page/tab?param=…), page rendering and entrance animations
   core/                 No app knowledge: DOM helpers, formatting, icons, motion, localStorage store,
@@ -42,7 +56,7 @@ re-render call `app.refresh()` (set by the router) instead of importing the rout
 
 ## Adding a page
 
-1. Create `src/pages/my-page.js` exporting `render(tab, params)`. Optionally also export
+1. Create `src/pages/my-page.js` exporting `render(tab, params)` (see `PageModule` in `src/types.d.ts`). Optionally also export
    `after(tab, params)` to bind events once the HTML is in the page, and `init()` for listeners
    that are set up once at start-up.
 2. Register it in `src/pages/index.js`. Add it to `NAV` in `src/shell/nav.js` if it belongs in the sidebar.

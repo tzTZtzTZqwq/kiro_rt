@@ -11,10 +11,13 @@ import { bindControls } from "../ui/controls.js";
 import { bindStartTips, toast } from "../ui/feedback.js";
 import { openDrawer, isInDrawer } from "../drawer/drawer.js";
 
+/** @type {{ followError: string, followType: string, verifyType: string, verifyError: string, checking: string | null }} */
 const CR = { followError: "", followType: "user", verifyType: "group", verifyError: "", checking: null };
+/** @param {string} active */
 const creatorTabs = (active) => tabs([["#/creators/tracking", "Creator Tracking", "tracking"], ["#/creators/verify", "Verify Ownership", "verify"]], active);
 
 // Accepts a numeric ID or a Roblox profile/group URL. Returns { type, id } or { error }.
+/** @param {string} raw @param {string} fallbackType @returns {{ error: string } | { type: string, id: number }} */
 const parseCreatorInput = (raw, fallbackType) => {
   const v = raw.trim();
   if (!v) return { error: "Enter a Roblox user or group ID." };
@@ -24,6 +27,7 @@ const parseCreatorInput = (raw, fallbackType) => {
   return { type: fallbackType, id: +v };
 };
 
+/** @param {string | null} tab */
 export const render = (tab) => {
   if (tab !== "verify") tab = "tracking";
   const head = pageHead("Creators", "Follow Roblox creators to see their new items, and verify the users or groups you manage to get alerts about your own launches.");
@@ -61,7 +65,7 @@ const tracking = () => {
 
 const verify = () => {
   const owned = D.creators.filter((c) => has(S.ownedCreators, creatorKey(c)));
-  const pending = Object.entries(S.pending.get()).map(([key, code]) => ({ c: creatorByKey(key), code, key })).filter((p) => p.c);
+  const pending = Object.entries(S.pending.get()).flatMap(([key, code]) => { const c = creatorByKey(key); return c ? [{ c, code, key }] : []; });
   return `
       <section class="card flush" aria-labelledby="owned-title">
         <div class="card-head pad"><div><h2 class="card-title" id="owned-title">Verified as yours</h2>
@@ -95,6 +99,7 @@ const verify = () => {
       </section>`;
 };
 
+/** @param {import("../types").Creator} c @param {"owned" | "follow"} mode */
 const creatorRow = (c, mode) => {
   const key = creatorKey(c), s = creatorStats(c);
   const muted = has(S.mutedOwned, key);
@@ -120,8 +125,8 @@ export const after = () => {
   const ff = $("#followForm");
   if (ff) ff.addEventListener("submit", (e) => {
     e.preventDefault();
-    const p = parseCreatorInput($("#followId").value, CR.followType);
-    if (p.error) { CR.followError = p.error; return app.refresh(); }
+    const p = parseCreatorInput(/** @type {HTMLInputElement} */ ($("#followId")).value, CR.followType);
+    if ("error" in p) { CR.followError = p.error; return app.refresh(); }
     const c = findCreator(p.type, p.id);
     if (!c) { CR.followType = p.type; CR.followError = `No ${p.type} with ID ${p.id} in the demo pack. Try group 45824230 (The Dining.) or paste its link.`; return app.refresh(); }
     const key = creatorKey(c);
@@ -136,8 +141,8 @@ export const after = () => {
   const vf = $("#verifyForm");
   if (vf) vf.addEventListener("submit", (e) => {
     e.preventDefault();
-    const p = parseCreatorInput($("#verifyId").value, CR.verifyType);
-    if (p.error) { CR.verifyError = p.error; return app.refresh(); }
+    const p = parseCreatorInput(/** @type {HTMLInputElement} */ ($("#verifyId")).value, CR.verifyType);
+    if ("error" in p) { CR.verifyError = p.error; return app.refresh(); }
     const c = findCreator(p.type, p.id);
     if (!c) { CR.verifyType = p.type; CR.verifyError = `No ${p.type} with ID ${p.id} in the demo pack. Try group 691178010 (Dead Stock Supply).`; return app.refresh(); }
     const key = creatorKey(c);
@@ -153,16 +158,18 @@ export const after = () => {
 // Creator actions use delegation so they survive re-renders. The mute switch also lives in the drawer.
 export const init = () => {
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-unfollow],[data-follow-key],[data-unown],[data-check],[data-cancel],[data-copy]");
+    const t = e.target instanceof Element ? /** @type {HTMLElement | null} */ (e.target.closest("[data-unfollow],[data-follow-key],[data-unown],[data-check],[data-cancel],[data-copy]")) : null;
     if (!t || isInDrawer(t)) return;
-    const name = (key) => (creatorByKey(key) || {}).name;
+    /** @param {string} key */
+    const name = (key) => creatorByKey(key)?.name;
     if (t.dataset.unfollow) { toggle(S.followedCreators, t.dataset.unfollow, false); toast(`Unfollowed ${name(t.dataset.unfollow)}`); return app.refresh(); }
     if (t.dataset.followKey) { toggle(S.followedCreators, t.dataset.followKey, true); toast(`Following ${name(t.dataset.followKey)}`); return app.refresh(); }
     if (t.dataset.unown) { toggle(S.ownedCreators, t.dataset.unown, false); toast(`${name(t.dataset.unown)} is no longer verified as yours`); return app.refresh(); }
     if (t.dataset.cancel) { const p = { ...S.pending.get() }; delete p[t.dataset.cancel]; S.pending.set(p); return app.refresh(); }
     if (t.dataset.copy) {
       const done = () => toast("Code copied");
-      try { navigator.clipboard.writeText(t.dataset.copy).then(done, () => toast(`Copy this code: ${t.dataset.copy}`)); } catch { toast(`Copy this code: ${t.dataset.copy}`); }
+      const code = t.dataset.copy;
+      try { navigator.clipboard.writeText(code).then(done, () => toast(`Copy this code: ${code}`)); } catch { toast(`Copy this code: ${code}`); }
       return;
     }
     if (t.dataset.check) {
@@ -179,9 +186,9 @@ export const init = () => {
     }
   });
   document.addEventListener("change", (e) => {
-    const m = e.target.closest("[data-mute]");
+    const m = e.target instanceof Element ? /** @type {HTMLInputElement | null} */ (e.target.closest("[data-mute]")) : null;
     if (!m) return;
-    toggle(S.mutedOwned, m.dataset.mute, !m.checked);
+    toggle(S.mutedOwned, m.dataset.mute || "", !m.checked);
     toast(m.checked ? "Performance alerts on" : "Performance alerts off");
     app.refresh();
   });

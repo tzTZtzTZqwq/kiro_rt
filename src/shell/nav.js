@@ -4,6 +4,7 @@ import { NAV_ICONS, stroke } from "../core/icons.js";
 import { unreadCount } from "../data/state.js";
 
 // [group, [[icon, label, route], ...]]
+/** @type {[string, [keyof typeof NAV_ICONS, string, string][]][]} */
 export const NAV = [
   ["Workspace", [
     ["overview", "Overview", "overview"],
@@ -23,7 +24,9 @@ export const NAV = [
 ];
 export const NAV_LABEL = Object.fromEntries(NAV.flatMap(([, list]) => list.map(([, label, page]) => [page, label])));
 
+/** @type {number | null} */
 let lastUnread = null;
+/** @param {string} page */
 export const renderNav = (page) => {
   const unread = unreadCount();
   const badgeChanged = lastUnread !== null && unread !== lastUnread;

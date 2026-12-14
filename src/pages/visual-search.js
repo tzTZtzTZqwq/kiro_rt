@@ -8,18 +8,25 @@ import { imgSrc, itemImg, itemCard, cardGrid, empty, pageHead, select, categoryO
 import { bindControls } from "../ui/controls.js";
 import { imageFeatures, similarity, dominantColors } from "../lib/color-match.js";
 
+/** @typedef {import("../types").ImageFeatures} ImageFeatures */
+/** @typedef {{ kind: "file", url: string, label: string, features: ImageFeatures }
+ *    | { kind: "item", id: number, label: string, features: ImageFeatures | null }} Query */
+
+/** @type {{ query: Query | null, category: string, error: string, fromParam: string | null, busy: boolean, pendingItem: number | null }} */
 const VS = { query: null, category: "all", error: "", fromParam: null, busy: false, pendingItem: null };
 const MAX_BYTES = 10 * 1024 * 1024;
 const RESULTS = 12;
 
 /* ---------- Item thumbnail features, read once all images have loaded ---------- */
+/** @type {Map<number, ImageFeatures | null>} */
 const featureCache = new Map();
+/** @param {import("../types").Item} it */
 const itemFeatures = (it) => featureCache.get(it.id) || null;
 let featuresState = "idle"; // idle → loading → ready | failed
 const loadItemFeatures = () => {
   if (featuresState !== "idle") return;
   featuresState = "loading";
-  Promise.all(items.map((it) => new Promise((done) => {
+  Promise.all(items.map((it) => new Promise((/** @type {(v?: unknown) => void} */ done) => {
     const img = new Image();
     img.onload = () => { try { featureCache.set(it.id, imageFeatures(img)); } catch { featuresState = "failed"; } done(); };
     img.onerror = () => done();
@@ -32,6 +39,9 @@ const loadItemFeatures = () => {
 };
 
 /* ---------- Setting the query ---------- */
+// Free the object URL of a picked file before replacing the query.
+const releaseQuery = () => { if (VS.query?.kind === "file") URL.revokeObjectURL(VS.query.url); };
+/** @param {File | null | undefined} file */
 const setQueryFromFile = (file) => {
   VS.error = "";
   if (!file) return;
@@ -44,7 +54,7 @@ const setQueryFromFile = (file) => {
     const f = imageFeatures(img);
     VS.busy = false;
     if (!f) { URL.revokeObjectURL(url); VS.error = "That image is fully transparent, so there are no colors to match."; return app.refresh(); }
-    if (VS.query && VS.query.url) URL.revokeObjectURL(VS.query.url);
+    releaseQuery();
     VS.query = { kind: "file", url, label: file.name || "Pasted image", features: f };
     app.reflowNext = true;
     app.refresh();
@@ -52,16 +62,18 @@ const setQueryFromFile = (file) => {
   img.onerror = () => { VS.busy = false; URL.revokeObjectURL(url); VS.error = "This image couldn't be read. Try a different file."; app.refresh(); };
   img.src = url;
 };
+/** @param {string | number} id */
 const setQueryFromItem = (id) => {
   const it = itemById.get(+id);
   if (!it) return;
-  if (VS.query && VS.query.url) URL.revokeObjectURL(VS.query.url);
+  releaseQuery();
   VS.error = "";
   if (featuresState !== "ready") { VS.pendingItem = it.id; VS.query = { kind: "item", id: it.id, label: it.name, features: null }; return; }
   VS.query = { kind: "item", id: it.id, label: it.name, features: itemFeatures(it) };
 };
 
 /* ---------- Page ---------- */
+/** @param {string | null} tab @param {import("../types").Params} params */
 export const render = (tab, params) => {
   loadItemFeatures();
   if (params.like && VS.fromParam !== params.like) { VS.fromParam = params.like; setQueryFromItem(params.like); }
@@ -70,13 +82,14 @@ export const render = (tab, params) => {
   const samples = byIndex.slice(0, 6);
   const preview = !q ? "" : q.kind === "file"
     ? `<img class="vs-preview-img" src="${q.url}" alt="Your search image">`
-    : `<span class="vs-preview-img has-img">${itemImg(itemById.get(q.id))}</span>`;
+    : `<span class="vs-preview-img has-img">${itemImg(/** @type {import("../types").Item} */ (itemById.get(q.id)))}</span>`;
+  /** @type {{ it: import("../types").Item, score: number }[]} */
   let results = [];
-  if (q && q.features && ready) {
+  const qf = q?.features;
+  if (q && qf && ready) {
     results = items
       .filter((it) => !(q.kind === "item" && it.id === q.id) && (VS.category === "all" || it.category === VS.category))
-      .filter((it) => itemFeatures(it))
-      .map((it) => ({ it, score: similarity(q.features, itemFeatures(it)) }))
+      .flatMap((it) => { const f = itemFeatures(it); return f ? [{ it, score: similarity(qf, f) }] : []; })
       .sort((a, b) => b.score - a.score)
       .slice(0, RESULTS);
   }
@@ -123,21 +136,21 @@ export const render = (tab, params) => {
 };
 
 export const after = () => {
-  const drop = $("#vsDrop"), file = $("#vsFile");
+  const drop = $("#vsDrop"), file = /** @type {HTMLInputElement} */ ($("#vsFile"));
   drop.addEventListener("click", () => file.click());
   drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } });
-  file.addEventListener("change", () => setQueryFromFile(file.files[0]));
+  file.addEventListener("change", () => setQueryFromFile(file.files?.[0]));
   ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
   ["dragleave", "dragend"].forEach((t) => drop.addEventListener(t, () => drop.classList.remove("over")));
   drop.addEventListener("drop", (e) => {
     e.preventDefault(); drop.classList.remove("over");
     setQueryFromFile(e.dataTransfer && e.dataTransfer.files[0]);
   });
-  $$("[data-vs-item]").forEach((b) => b.addEventListener("click", () => { setQueryFromItem(b.dataset.vsItem); app.reflowNext = true; app.refresh(); }));
+  $$("[data-vs-item]").forEach((b) => b.addEventListener("click", () => { setQueryFromItem(b.dataset.vsItem || ""); app.reflowNext = true; app.refresh(); }));
   bindControls({ vsCategory: (v) => { VS.category = v; } });
   const clear = $("#vsClear");
   if (clear) clear.addEventListener("click", () => {
-    if (VS.query && VS.query.url) URL.revokeObjectURL(VS.query.url);
+    releaseQuery();
     VS.query = null; VS.error = "";
     if (location.hash.includes("?")) location.hash = "#/visual-search"; else app.refresh();
   });

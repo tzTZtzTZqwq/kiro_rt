@@ -11,6 +11,7 @@ import * as aboutData from "./about-data.js";
 import { pageHead, empty } from "../ui/components.js";
 import { NAV_LABEL } from "../shell/nav.js";
 
+/** @type {Record<string, import("../types").PageModule>} */
 export const pages = {
   overview,
   catalog,
@@ -22,6 +23,7 @@ export const pages = {
 };
 
 // Pages in the sidebar that aren't built yet, and unknown routes.
+/** @type {import("../types").PageModule} */
 export const placeholder = {
   render: (tab, params, name) => `
     ${pageHead(NAV_LABEL[name] || "Not found")}

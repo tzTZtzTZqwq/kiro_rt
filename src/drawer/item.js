@@ -9,6 +9,7 @@ import { itemImg, creatorLink, themeChip } from "../ui/components.js";
 import { renderChart, itemChart } from "../ui/chart.js";
 import { followCreatorBtn, followItemBtn } from "./buttons.js";
 
+/** @param {import("../types").Item} it */
 export const itemDrawer = (it) => {
   const c = creatorOf(it), cat = D.categories[it.category];
   const owned = c && has(S.ownedCreators, creatorKey(c));
@@ -35,8 +36,8 @@ export const itemDrawer = (it) => {
         </div>
         <div class="drawer-stats">
           <div><span class="stat-label">Last 24h</span><span class="stat-value">+${int(it.gain24)}</span></div>
-          <div><span class="stat-label">Start index</span><span class="stat-value accent">${it.windows[24] ? times(it.index) : "—"}</span><span class="stat-note muted">${it.windows[24] ? `${int(it.fav24)} at 24h vs typical ${it.typical}` : "No 24h reading"}</span></div>
-          <div><span class="stat-label">At 6h / 12h</span><span class="stat-value">${[6, 12].map((h) => (it.windows[h] ? int(it.windows[h].favorites) : "—")).join(" / ")}</span><span class="stat-note muted">${[6, 12].map((h) => (it.windows[h] ? times(it.windows[h].index) : "—")).join(" / ")} typical</span></div>
+          <div><span class="stat-label">Start index</span><span class="stat-value accent">${it.windows[24] ? times(it.index) : "—"}</span><span class="stat-note muted">${it.windows[24] ? `${int(it.fav24 ?? 0)} at 24h vs typical ${it.typical}` : "No 24h reading"}</span></div>
+          <div><span class="stat-label">At 6h / 12h</span><span class="stat-value">${[6, 12].map((h) => { const w = it.windows[h]; return w ? int(w.favorites) : "—"; }).join(" / ")}</span><span class="stat-note muted">${[6, 12].map((h) => { const w = it.windows[h]; return w ? times(w.index) : "—"; }).join(" / ")} typical</span></div>
           <div><span class="stat-label">Median price, ${it.category}</span><span class="stat-value">${cat.medianPrice} R$</span><span class="stat-note muted">Of ${cat.count} demo items · ${it.price > cat.medianPrice ? "this costs more" : it.price < cat.medianPrice ? "this costs less" : "same price"}</span></div>
         </div>
         <div class="drawer-section">

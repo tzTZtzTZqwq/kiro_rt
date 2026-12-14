@@ -26,7 +26,7 @@ export const render = () => {
       </div>
       <section class="card flush">
         ${list.length ? `<ul class="alert-feed">${list.map((a) => {
-          const it = itemById.get(a.itemId), read = isRead(a), mine = alertSource(a) === "mine";
+          const it = /** @type {import("../types").Item} */ (itemById.get(a.itemId)), read = isRead(a), mine = alertSource(a) === "mine";
           return `<li class="feed-item${read ? "" : " unread"}">
             <span class="unread-dot" aria-hidden="true"></span>
             <span class="alert-icon ${a.type}">${stroke(ICON[a.type])}</span>
@@ -58,9 +58,10 @@ export const after = () => {
 // Opening an item from an alert (here or on Overview) marks it read; the toggle button flips it.
 export const init = () => {
   document.addEventListener("click", (e) => {
-    const a = e.target.closest("[data-alert]");
-    if (a) { toggle(S.readAlerts, a.dataset.alert, true); setTimeout(() => app.refresh(), 0); }
-    const t = e.target.closest("[data-toggle-read]");
-    if (t) { toggle(S.readAlerts, t.dataset.toggleRead); app.refresh(); }
+    if (!(e.target instanceof Element)) return;
+    const a = /** @type {HTMLElement | null} */ (e.target.closest("[data-alert]"));
+    if (a) { toggle(S.readAlerts, a.dataset.alert || "", true); setTimeout(() => app.refresh(), 0); }
+    const t = /** @type {HTMLElement | null} */ (e.target.closest("[data-toggle-read]"));
+    if (t) { toggle(S.readAlerts, t.dataset.toggleRead || ""); app.refresh(); }
   }, true);
 };

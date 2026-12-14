@@ -4,8 +4,9 @@
 const SIZE = 40;
 const canvas = document.createElement("canvas");
 canvas.width = canvas.height = SIZE;
-const ctx = canvas.getContext("2d", { willReadFrequently: true });
+const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d", { willReadFrequently: true }));
 
+/** @returns {import("../types").ImageFeatures | null} */
 const extract = () => {
   const { data } = ctx.getImageData(0, 0, SIZE, SIZE);
   const bins = new Array(18).fill(0);
@@ -32,6 +33,7 @@ const extract = () => {
 
 // Features of a loaded <img>, or null if it's fully transparent.
 // Throws if the image can't be read (e.g. a cross-origin image without CORS).
+/** @param {HTMLImageElement} img */
 export const imageFeatures = (img) => {
   // Centre-crop to a square so wide images aren't squashed.
   const side = Math.min(img.naturalWidth, img.naturalHeight);
@@ -42,6 +44,7 @@ export const imageFeatures = (img) => {
 };
 
 // 0 (nothing alike) … 1 (identical colours and tone).
+/** @param {import("../types").ImageFeatures} a @param {import("../types").ImageFeatures} b */
 export const similarity = (a, b) => {
   let inter = 0;
   for (let i = 0; i < 18; i++) inter += Math.min(a.bins[i], b.bins[i]);
@@ -50,5 +53,6 @@ export const similarity = (a, b) => {
 };
 
 // Up to 3 dominant colours, as CSS colours for the "colors found" swatches.
-export const dominantColors = (f) => f.bins.map((w, i) => [w, i]).filter(([w]) => w > 0.12).sort((x, y) => y[0] - x[0]).slice(0, 3)
+/** @param {import("../types").ImageFeatures} f */
+export const dominantColors = (f) => f.bins.map((w, i) => /** @type {[number, number]} */ ([w, i])).filter(([w]) => w > 0.12).sort((x, y) => y[0] - x[0]).slice(0, 3)
   .map(([, i]) => `hsl(${i * 20 + 10}, ${Math.round(40 + f.sat * 50)}%, ${Math.round(30 + f.val * 35)}%)`);

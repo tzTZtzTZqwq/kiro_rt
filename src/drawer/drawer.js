@@ -13,13 +13,29 @@ import { itemDrawer } from "./item.js";
 import { creatorDrawer } from "./creator.js";
 import { themeDrawer } from "./theme.js";
 
+/** @typedef {import("../types").DrawerKind} DrawerKind */
+/** @typedef {{ kind: DrawerKind, id: string }} Entry */
+/** @typedef {{ label: string, body: string, foot?: string, after?: () => void }} DrawerView */
+
 const modal = $("#itemModal");
-const VIEWS = { item: itemDrawer, creator: creatorDrawer, theme: themeDrawer };
-let stack = [], lastFocus = null;
+/** @type {Entry[]} */
+let stack = [];
+/** @type {Element | null} */
+let lastFocus = null;
+/** @returns {Entry | undefined} */
 const top = () => stack[stack.length - 1];
-const resolve = (e) => e && (e.kind === "item" ? itemById.get(+e.id) : e.kind === "creator" ? creatorByKey(e.id) : themeBySlug(e.id));
+
+// Look up an entry's object and build its view. Returns null when the object no longer exists.
+/** @param {Entry} e @returns {{ name: string, view: () => DrawerView } | null} */
+const resolve = (e) => {
+  if (e.kind === "item") { const it = itemById.get(+e.id); return it ? { name: it.name, view: () => itemDrawer(it) } : null; }
+  if (e.kind === "creator") { const c = creatorByKey(e.id); return c ? { name: c.name, view: () => creatorDrawer(c) } : null; }
+  const t = themeBySlug(e.id);
+  return t ? { name: t.name, view: () => themeDrawer(t) } : null;
+};
 
 export const isDrawerOpen = () => stack.length > 0;
+/** @param {Node} el */
 export const isInDrawer = (el) => modal.contains(el);
 
 /* ---------- Scroll lock ----------
@@ -37,19 +53,22 @@ const unlockScroll = () => {
 };
 
 /* ---------- Open / back / close ---------- */
+/** @param {DrawerKind} kind @param {string | number} id @param {{ push?: boolean }} [opts] */
 export const openDrawer = (kind, id, { push = false } = {}) => {
+  /** @type {Entry} */
   const entry = { kind, id: String(id) };
   if (!resolve(entry)) return;
   const wasOpen = stack.length > 0;
   if (!wasOpen) lastFocus = document.activeElement;
   const t = top();
-  if (push && wasOpen) { if (!(t.kind === kind && t.id === entry.id)) stack.push(entry); }
+  if (push && wasOpen && t) { if (!(t.kind === kind && t.id === entry.id)) stack.push(entry); }
   else stack = [entry];
   modal.hidden = false; // show first so charts can measure their real width
   lockScroll();
   renderDrawer({ resetScroll: true, anim: push && wasOpen ? "fwd" : wasOpen ? "fade" : "open" });
   requestAnimationFrame(() => { modal.classList.add("open"); if (!wasOpen) $(".modal-close", modal).focus(); });
 };
+/** @param {string | number} id */
 export const openItem = (id) => openDrawer("item", id);
 
 const drawerBack = () => {
@@ -66,16 +85,17 @@ export const closeDrawer = () => {
   stack = [];
   setTimeout(() => { if (!stack.length) modal.hidden = true; }, 240);
   hideTip();
-  if (lastFocus && lastFocus.isConnected && lastFocus.focus) lastFocus.focus();
+  if (lastFocus instanceof HTMLElement && lastFocus.isConnected) lastFocus.focus();
 };
 
 /* ---------- Render ---------- */
+/** @param {{ resetScroll?: boolean, anim?: "open" | "fwd" | "back" | "fade" | null }} [opts] */
 export const renderDrawer = ({ resetScroll = false, anim = null } = {}) => {
   const e = top();
   if (!e) return;
   const obj = resolve(e);
   if (!obj) { closeDrawer(); return; }
-  const view = VIEWS[e.kind](obj);
+  const view = obj.view();
   const body = $(".modal-body", modal), keep = body.scrollTop;
   modal.dataset.kind = e.kind;
   $(".drawer-label", modal).textContent = view.label;
@@ -83,8 +103,8 @@ export const renderDrawer = ({ resetScroll = false, anim = null } = {}) => {
   back.hidden = stack.length < 2;
   if (stack.length > 1) {
     const prev = resolve(stack[stack.length - 2]);
-    back.setAttribute("aria-label", `Back to ${prev.name}`);
-    back.title = `Back to ${prev.name}`;
+    back.setAttribute("aria-label", `Back to ${prev?.name}`);
+    back.title = `Back to ${prev?.name}`;
   }
   body.innerHTML = view.body;
   body.scrollTop = resetScroll ? 0 : keep;
@@ -109,15 +129,17 @@ export const renderDrawer = ({ resetScroll = false, anim = null } = {}) => {
 // Re-draw the item chart at its new width (after a window resize).
 export const redrawChart = () => {
   const e = top();
-  if (!modal.hidden && e && e.kind === "item") renderChart($("#modalCurve"), itemChart(resolve(e)).cfg);
+  const it = e && e.kind === "item" ? itemById.get(+e.id) : undefined;
+  if (!modal.hidden && it) renderChart($("#modalCurve"), itemChart(it).cfg);
 };
 
 /* ---------- Events ---------- */
 export const initDrawer = () => {
   modal.addEventListener("click", (e) => {
+    if (!(e.target instanceof Element)) return;
     if (e.target === modal || e.target.closest(".modal-close")) return closeDrawer();
     if (e.target.closest(".drawer-back")) return drawerBack();
-    const nav = e.target.closest("[data-item],[data-creator],[data-theme]");
+    const nav = /** @type {HTMLElement | null} */ (e.target.closest("[data-item],[data-creator],[data-theme]"));
     if (nav) {
       // The drawer re-renders below, which detaches the clicked element. Stop here so the
       // page-level handler doesn't mistake it for a click on the page and reset the stack.
@@ -125,23 +147,24 @@ export const initDrawer = () => {
       e.stopPropagation();
       if (nav.dataset.item) openDrawer("item", nav.dataset.item, { push: true });
       else if (nav.dataset.creator) openDrawer("creator", nav.dataset.creator, { push: true });
-      else openDrawer("theme", nav.dataset.theme, { push: true });
+      else openDrawer("theme", nav.dataset.theme || "", { push: true });
       return;
     }
-    const fi = e.target.closest("[data-follow-item]");
+    const fi = /** @type {HTMLElement | null} */ (e.target.closest("[data-follow-item]"));
     if (fi) {
       e.stopPropagation();
-      const id = +fi.dataset.followItem, on = !has(S.followedItems, id);
+      const id = Number(fi.dataset.followItem), on = !has(S.followedItems, id);
       toggle(S.followedItems, id, on);
-      toast(on ? `Following ${itemById.get(id).name}. We'll alert you when it changes.` : `Unfollowed ${itemById.get(id).name}`);
+      const name = itemById.get(id)?.name;
+      toast(on ? `Following ${name}. We'll alert you when it changes.` : `Unfollowed ${name}`);
       app.refresh();
     }
-    const fc = e.target.closest("[data-follow-creator]");
+    const fc = /** @type {HTMLElement | null} */ (e.target.closest("[data-follow-creator]"));
     if (fc) {
       e.stopPropagation();
-      const key = fc.dataset.followCreator, c = creatorByKey(key), on = !has(S.followedCreators, key);
+      const key = fc.dataset.followCreator || "", name = creatorByKey(key)?.name, on = !has(S.followedCreators, key);
       toggle(S.followedCreators, key, on);
-      toast(on ? `Following ${c.name}` : `Unfollowed ${c.name}`);
+      toast(on ? `Following ${name}` : `Unfollowed ${name}`);
       app.refresh();
     }
     // Links to pages close the drawer (the route change does that too).
@@ -151,9 +174,9 @@ export const initDrawer = () => {
   document.addEventListener("keydown", (e) => {
     if (modal.hidden) return;
     if (e.key === "Escape") { e.stopPropagation(); closeDrawer(); }
-    if (e.key === "Backspace" && stack.length > 1 && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); drawerBack(); }
+    if (e.key === "Backspace" && stack.length > 1 && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) { e.preventDefault(); drawerBack(); }
     if (e.key === "Tab") { // keep focus inside the drawer
-      const f = $$("button, a[href], select, input", modal).filter((x) => !x.disabled && !x.closest("[hidden]"));
+      const f = $$("button, a[href], select, input", modal).filter((x) => !(/** @type {HTMLButtonElement} */ (x).disabled) && !x.closest("[hidden]"));
       if (!f.length) return;
       if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
       else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
@@ -162,11 +185,11 @@ export const initDrawer = () => {
 
   // On the page, [data-item] / [data-creator] / [data-theme] open a fresh drawer.
   document.addEventListener("click", (e) => {
-    const el = e.target.closest("[data-item],[data-creator],[data-theme]");
+    const el = e.target instanceof Element ? /** @type {HTMLElement | null} */ (e.target.closest("[data-item],[data-creator],[data-theme]")) : null;
     if (!el || modal.contains(el)) return;
     e.preventDefault();
     if (el.dataset.item) openDrawer("item", el.dataset.item);
     else if (el.dataset.creator) openDrawer("creator", el.dataset.creator);
-    else openDrawer("theme", el.dataset.theme);
+    else openDrawer("theme", el.dataset.theme || "");
   });
 };

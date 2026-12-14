@@ -6,7 +6,9 @@ import { pageHead } from "../ui/components.js";
 
 export const render = () => {
   const cats = Object.entries(D.categories);
+  /** @type {import("../types").Outcome[]} */
   const bands = ["took_off", "did_ok", "cold"];
+  /** @param {string} c @param {string} b */
   const count = (c, b) => items.filter((i) => i.category === c && i.outcome === b).length;
   return `
       ${pageHead("About this data", "Where the numbers on this site come from.")}

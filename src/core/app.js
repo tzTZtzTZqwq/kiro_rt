@@ -1,5 +1,6 @@
 // Shared runtime state. Modules read and write these fields instead of importing each other,
 // which keeps the dependency graph one-way (pages → drawer → ui → data → core).
+/** @type {{ route: import("../types").Route, animateNext: boolean, reflowNext: boolean, now: Date, refresh: () => void }} */
 export const app = {
   // Current route, set by the router.
   route: { page: "overview", tab: null, params: {} },

@@ -3,16 +3,17 @@
 import { app } from "../core/app.js";
 import { $$ } from "../core/dom.js";
 
+/** @param {Record<string, (value: string) => void>} handlers keyed by data-select / data-seg name */
 export const bindControls = (handlers) => {
   $$("[data-select]").forEach((s) => s.addEventListener("change", () => {
-    handlers[s.dataset.select]?.(s.value);
+    handlers[s.dataset.select || ""]?.(/** @type {HTMLSelectElement} */ (s).value);
     app.reflowNext = true;
     app.refresh();
   }));
   $$("[data-seg]").forEach((g) => g.addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-value]");
+    const b = e.target instanceof Element ? /** @type {HTMLElement | null} */ (e.target.closest("button[data-value]")) : null;
     if (!b) return;
-    handlers[g.dataset.seg]?.(b.dataset.value);
+    handlers[g.dataset.seg || ""]?.(b.dataset.value || "");
     app.reflowNext = true;
     app.refresh();
   }));

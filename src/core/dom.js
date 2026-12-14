@@ -1,6 +1,10 @@
 // DOM helpers.
-export const $ = (s, el = document) => el.querySelector(s);
-export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+// Typed as HTMLElement for convenience: callers only query ids/classes that exist in the shell.
+/** @param {string} s @param {ParentNode} [el] @returns {HTMLElement} */
+export const $ = (s, el = document) => /** @type {HTMLElement} */ (el.querySelector(s));
+/** @param {string} s @param {ParentNode} [el] @returns {HTMLElement[]} */
+export const $$ = (s, el = document) => /** @type {HTMLElement[]} */ ([...el.querySelectorAll(s)]);
 export const root = document.documentElement;
 // Escape text for safe use inside HTML templates.
-export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/** @param {unknown} s */
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => (/** @type {Record<string, string>} */ ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]));

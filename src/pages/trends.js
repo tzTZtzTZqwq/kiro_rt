@@ -6,8 +6,10 @@ import { themes, themesByGrowth, avgPerItem, isStandout } from "../data/model.js
 import { itemImg, empty, pageHead, tabs, growthDelta } from "../ui/components.js";
 
 const TF = { onlyOutpacing: true };
+/** @param {string} active */
 const trendTabs = (active) => tabs([["#/trends/radar", "Live Radar", "radar"], ["#/trends/weekly", "Weekly Trends", "weekly"]], active);
 
+/** @param {string | null} tab */
 export const render = (tab) => {
   if (tab !== "weekly") tab = "radar";
   const head = pageHead("Market Trends", "Spot UGC themes that are taking off and see which items are driving them.");
@@ -40,10 +42,13 @@ const radar = () => {
 
 const weekly = () => {
   // No earlier half to compare with (gap null) counts as outpacing when favorites appeared.
+  /** @param {import("../types").Theme} t */
   const outpacing = (t) => (t.gap != null ? t.gap > 0 : t.week.favorites[1] > 0);
+  /** @param {import("../types").Theme} t */
   const gapSort = (t) => (t.gap != null ? t.gap : t.week.favorites[1] > 0 ? Infinity : -Infinity);
   const rows = themes.slice().sort((a, b) => gapSort(b) - gapSort(a) || b.week.favorites[1] - a.week.favorites[1]).filter((t) => !TF.onlyOutpacing || outpacing(t));
-  const maxAbs = Math.max(1e-9, ...themes.flatMap((t) => [t.relGrowth, t.favGrowth]).filter((v) => v != null).map(Math.abs));
+  const maxAbs = Math.max(1e-9, ...themes.flatMap((t) => [t.relGrowth, t.favGrowth]).filter(/** @returns {v is number} */ (v) => v != null).map(Math.abs));
+  /** @param {number | null} v @param {string} cls */
   const bar = (v, cls) => v == null ? `<span class="gbar ${cls}" style="width:36%"></span>` : `<span class="gbar ${cls}${v < 0 ? " neg" : ""}" style="width:${(Math.abs(v) / maxAbs) * 36}%"></span>`;
   return `
       <div class="toolbar">
@@ -71,6 +76,6 @@ const weekly = () => {
 };
 
 export const after = () => {
-  const cb = $("#onlyOutpacing");
+  const cb = /** @type {HTMLInputElement | null} */ (document.querySelector("#onlyOutpacing"));
   if (cb) cb.addEventListener("change", () => { TF.onlyOutpacing = cb.checked; app.refresh(); });
 };

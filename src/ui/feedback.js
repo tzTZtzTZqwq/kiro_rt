@@ -5,6 +5,7 @@ import { itemById } from "../data/model.js";
 
 /* ---------- Tooltip ---------- */
 const tip = $("#tooltip");
+/** @param {MouseEvent} e */
 const moveTip = (e) => {
   const r = tip.getBoundingClientRect();
   let x = e.clientX + 14, y = e.clientY + 14;
@@ -14,20 +15,24 @@ const moveTip = (e) => {
 };
 export const hideTip = () => tip.classList.remove("show");
 // html can be a string or a function that returns one (evaluated on hover).
+/** @param {Element} el @param {string | (() => string)} html */
 export const bindTip = (el, html) => {
-  el.addEventListener("mouseenter", (e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.classList.add("show"); moveTip(e); });
-  el.addEventListener("mousemove", moveTip);
+  el.addEventListener("mouseenter", (/** @type {Event} */ e) => { tip.innerHTML = typeof html === "function" ? html() : html; tip.classList.add("show"); moveTip(/** @type {MouseEvent} */ (e)); });
+  el.addEventListener("mousemove", (e) => moveTip(/** @type {MouseEvent} */ (e)));
   el.addEventListener("mouseleave", hideTip);
 };
 // Start-index explanation on any [data-start-tip="<item id>"].
 export const bindStartTips = () => document.querySelectorAll("[data-start-tip]").forEach((el) => {
-  const g = itemById.get(+el.dataset.startTip);
-  bindTip(el, `<b>${esc(g.name)}</b>${int(g.fav24)} favorites at 24h vs. ${g.typical} for a typical new ${catName(g.category)}<br>= start index ${times(g.index)}`);
+  const g = itemById.get(Number(/** @type {HTMLElement} */ (el).dataset.startTip));
+  if (!g) return;
+  bindTip(el, `<b>${esc(g.name)}</b>${int(g.fav24 ?? 0)} favorites at 24h vs. ${g.typical} for a typical new ${catName(g.category)}<br>= start index ${times(g.index)}`);
 });
 
 /* ---------- Toast ---------- */
 const toastEl = $("#toast");
+/** @type {number | undefined} */
 let toastTimer;
+/** @param {string} msg */
 export const toast = (msg) => {
   toastEl.textContent = msg;
   toastEl.classList.add("show");

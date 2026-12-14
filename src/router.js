@@ -19,6 +19,7 @@ const parseHash = () => {
 };
 
 // keepScroll: stay where you are (re-render); animate: play the page entrance (navigation).
+/** @param {boolean} keepScroll */
 const render = (keepScroll, animate = false) => {
   const { page, tab, params } = app.route;
   const mod = pages[page] || placeholder;
@@ -36,7 +37,7 @@ const render = (keepScroll, animate = false) => {
   app.animateNext = false;
   if (keepScroll) scrollTo(0, y);
   if (animate && go) {
-    stagger([...viewEl.children], 8);
+    stagger(/** @type {HTMLElement[]} */ ([...viewEl.children]), 8);
     ENTER_SELECTORS.forEach((sel) => stagger($$(sel, viewEl)));
     viewEl.classList.add("enter");
     $$(".kpi-value, .focus-stats .stat-value", viewEl).forEach((el) => countUp(el));

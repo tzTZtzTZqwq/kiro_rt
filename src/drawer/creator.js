@@ -7,6 +7,7 @@ import { S } from "../data/state.js";
 import { itemCard, cardGrid, empty, typeChip, heroBg } from "../ui/components.js";
 import { followCreatorBtn } from "./buttons.js";
 
+/** @param {import("../types").Creator} c */
 export const creatorDrawer = (c) => {
   const key = creatorKey(c), owned = has(S.ownedCreators, key), following = has(S.followedCreators, key);
   const s = creatorStats(c);

@@ -4,11 +4,13 @@ import { int, compact, growthText } from "../core/format.js";
 import { themes, themesByGrowth, avgPerItem, isStandout } from "../data/model.js";
 import { itemCard, cardGrid, growthDelta, heroBg } from "../ui/components.js";
 
+/** @param {import("../types").Theme} t */
 export const themeDrawer = (t) => {
   const its = t.items.slice().sort((a, b) => b.gain24 - a.gain24);
   const max = Math.max(...t.daily);
   const hot = isStandout(t);
   const rank = themesByGrowth.indexOf(t) + 1;
+  /** @param {number | null} v @param {string} cls @param {string} label @param {number} a @param {number} b */
   const bar = (v, cls, label, a, b) => `<div class="cmp-row"><span class="cmp-label">${label}</span>
       <span class="cmp-track"><span class="cmp-fill ${cls}${v != null && v < 0 ? " neg" : ""}" style="width:${v == null ? 100 : Math.min(100, Math.abs(v) * 40)}%"></span></span>
       <b class="cmp-val" title="${int(a)} → ${int(b)}">${growthText(v)}</b></div>`;
