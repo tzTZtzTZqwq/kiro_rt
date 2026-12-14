@@ -30,7 +30,7 @@ const render = (keepScroll, animate = false) => {
   viewEl.classList.remove("enter", "reflow");
   viewEl.innerHTML = html;
   renderNav(page);
-  document.title = `${NAV_LABEL[page] || "Gamalytic"} · Gamalytic`;
+  document.title = `${NAV_LABEL[page] || "Rosift"} · Rosift`;
   app.animateNext = animate && go;
   mod.after?.(tab, params);
   app.animateNext = false;

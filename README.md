@@ -1,4 +1,4 @@
-# Gamalytic · Roblox UGC dashboard
+# Rosift · Roblox UGC dashboard
 
 A static single-page dashboard for new Roblox UGC items, built with plain HTML, CSS and native
 ES modules. No build step and no dependencies.
