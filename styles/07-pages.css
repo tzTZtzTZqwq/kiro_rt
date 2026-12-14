@@ -16,8 +16,8 @@
 .nav-icon { position: relative; }
 .nav-dot { display: none; position: absolute; top: -1px; left: 15px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); border: 2px solid var(--paper); }
 @media (min-width: 900px) {
-  .sidebar-collapsed .sidebar:not(:hover) .nav-dot { display: block; }
-  .sidebar-collapsed .sidebar:not(:hover) .nav-badge { display: none; }
+  .sidebar-collapsed .sidebar:is(:not(:hover), .no-peek) .nav-dot { display: block; }
+  .sidebar-collapsed .sidebar:is(:not(:hover), .no-peek) .nav-badge { display: none; }
 }
 
 /* Tabs */

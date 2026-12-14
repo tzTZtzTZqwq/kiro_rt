@@ -30,11 +30,15 @@ export const initChrome = () => {
   const paintCollapse = () => { $(".nav-text", collapseBtn).textContent = root.classList.contains("sidebar-collapsed") ? "Expand sidebar" : "Collapse sidebar"; };
   collapseBtn.addEventListener("click", () => {
     const c = root.classList.toggle("sidebar-collapsed");
+    // The button sits inside the sidebar, so the pointer is still over it and hover would expand
+    // it straight back. Pause hover-to-expand until the pointer leaves the sidebar.
+    if (c) sidebar.classList.add("no-peek");
     try { localStorage.setItem("sidebarCollapsed", String(c)); } catch {}
     paintCollapse();
     setTimeout(() => app.refresh(), 220); // re-measure charts after the width transition
   });
   paintCollapse();
+  sidebar.addEventListener("mouseleave", () => sidebar.classList.remove("no-peek"));
 
   /* Mobile navigation drawer. */
   $("#menuBtn").addEventListener("click", () => setNavDrawer(true));

@@ -13,8 +13,8 @@
 .nav-group .nav-item { min-height: 40px; }
 @media (min-width: 900px) {
   /* When collapsed, keep the label's height so icons don't jump; show a short divider instead. */
-  .sidebar-collapsed .sidebar:not(:hover) .nav-group-label { position: relative; }
-  .sidebar-collapsed .sidebar:not(:hover) .nav-group-label::after {
+  .sidebar-collapsed .sidebar:is(:not(:hover), .no-peek) .nav-group-label { position: relative; }
+  .sidebar-collapsed .sidebar:is(:not(:hover), .no-peek) .nav-group-label::after {
     content: ""; position: absolute; left: 22px; right: 22px; top: 18px; border-top: 1px solid var(--divider);
   }
 }
